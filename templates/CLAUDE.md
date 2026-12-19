@@ -23,6 +23,9 @@ the table must appear word for word under `ask` or `deny` in `.claude/settings.j
 - Stop and ask before any action that cannot be undone and is not already allowed. A prompt is a pause, not a control.
 - A denied action that touches credentials is reported, never rephrased or routed around. Never print a secret or test with a real one.
 
+## Pre-authorised for unattended runs
+- None. <Only the owner adds one, in this form: Pre-authorised until YYYY-MM-DD: `Bash(<exact command, no wildcard>)` — <what it may act on; the limit the tool enforces>. Remove it when the run is over.>
+
 ## How we build here
 - Small logical commits with real messages, staging named paths; nothing commits automatically; report work left uncommitted. Branch once anyone else shares the repository. A push is a separate, explicit gate.
 - Derive computed values in the API or service layer, not the client.

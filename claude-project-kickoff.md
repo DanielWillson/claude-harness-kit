@@ -168,7 +168,8 @@ Whatever the level:
 Deploys, sends, vendor writes, spending (answer 5). Classify each action by whether it can be undone and
 whether it reaches outside the project. Reversible and local needs no rule. One of the two gets an `ask`
 rule. Both get `ask`, or `deny` if it must never run. Anything that reaches outside the project or cannot
-be undone does not run unattended. For each such action:
+be undone does not run unattended, unless the owner has pre-authorised that exact action (see "Unattended
+running"). For each such action:
 
 1. Add the exact rule (for example `Bash(blog-publish *)`) under `ask` or `deny` in `.claude/settings.json`.
 2. Name the same rule in the "Hard rules" table of `CLAUDE.md`. The audit fails if a rule in the table is
@@ -246,7 +247,7 @@ decisions first, nothing preselected, feedback copied back as plain text.
 
 ## Unattended running
 
-These rules are the owner's decisions. No long unattended run, interruption or restart has been exercised with this kit.
+These rules are the owner's decisions. One short trial run with a planned restart has been made with this kit; no long run.
 
 - **Finish line.** Build, test, and leave a change ready. Where the owner keeps the merge or publish
   decision, the job ends there and you move on to other work. Nothing waits on the owner clearing a list.
@@ -255,6 +256,11 @@ These rules are the owner's decisions. No long unattended run, interruption or r
 - **Interrupted actions outside git.** Before repeating an action that may already have happened outside
   git (a production write, a send, a deploy), find out whether it happened. If that cannot be established
   and repeating could do harm, stop.
+- **Pre-authorised actions.** A prompt stalls a run nobody is watching. An action outside git that the
+  owner wants done while away is pre-authorised by the owner, in writing and before the run: the exact
+  command, what it may act on, a limit the tool enforces, and an end date. Never pre-authorise for
+  yourself, and never reorder work to get round an `ask` rule. See `REFERENCE.md`, "Unattended running and
+  reporting".
 - An unattended run commits in its own worktree, never in the owner's working tree.
 - Before the run, with the owner present: install dependencies, list expected hosts in
   `sandbox.network.allowedDomains`, confirm every command the run will use is allowed, and dry-run the

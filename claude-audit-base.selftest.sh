@@ -54,6 +54,24 @@ out="$(AUDIT_SKIP_SCA=1 bash scripts/audit.sh 2>&1)"; rc=$?
 printf '%s' "$out" | grep -q "✓  CLAUDE.md 'Harness seeded from' line is filled" && ok "a filled seeded-from line passes" || bad "a filled seeded-from line did not pass"
 printf '%s' "$out" | grep -q 'HARNESS_LOG' && bad "the audit still mentions HARNESS_LOG.md" || ok "no check requires HARNESS_LOG.md"
 
+# Pre-authorised actions: an exact, unexpired, wired one passes; unwired warns; a wildcard or an expired one FAILS.
+BASE_SETTINGS='"ask":["Bash(deploy-prod *)","Bash(send-mail *)","Bash(gh pr merge *)"],"deny":["Read(./.env*)"]'
+cp CLAUDE.md CLAUDE.md.keep
+pa() {  # pa <line to append to the contract> <extra allow entries, JSON> ; sets $out and $rc
+    cp CLAUDE.md.keep CLAUDE.md
+    printf '\n## Pre-authorised for unattended runs\n- %s\n' "$1" >> CLAUDE.md
+    printf '{"permissions":{"allow":[%s],%s}}' "$2" "$BASE_SETTINGS" > .claude/settings.json
+    out="$(AUDIT_SKIP_SCA=1 bash scripts/audit.sh 2>&1)"; rc=$?
+}
+pa 'Pre-authorised until 2099-01-01: `Bash(python3 tool.py enter november.csv)` — November only' '"Bash(python3 tool.py enter november.csv)"'
+printf '%s' "$out" | grep -q '✓  pre-authorised until 2099-01-01, exact and wired' && [ "$rc" -eq 0 ] && ok "an exact, unexpired, wired pre-authorisation passes" || bad "a valid pre-authorisation did not pass (rc $rc)"
+pa 'Pre-authorised until 2099-01-01: `Bash(python3 tool.py enter november.csv)` — November only' ''
+printf '%s' "$out" | grep -q '⚠  pre-authorised action is not under allow' && [ "$rc" -eq 0 ] && ok "an unwired pre-authorisation warns" || bad "an unwired pre-authorisation did not warn (rc $rc)"
+pa 'Pre-authorised until 2099-01-01: `Bash(python3 tool.py enter *)` — anything' '"Bash(python3 tool.py enter *)"'
+printf '%s' "$out" | grep -q '✗  pre-authorisation contains a wildcard' && [ "$rc" -eq 1 ] && ok "a wildcard pre-authorisation FAILS" || bad "a wildcard pre-authorisation was not failed (rc $rc)"
+pa 'Pre-authorised until 2020-01-01: `Bash(python3 tool.py enter november.csv)` — November only' '"Bash(python3 tool.py enter november.csv)"'
+printf '%s' "$out" | grep -q '✗  pre-authorisation expired on 2020-01-01' && [ "$rc" -eq 1 ] && ok "an expired pre-authorisation FAILS" || bad "an expired pre-authorisation was not failed (rc $rc)"
+
 echo
 echo "audit-base selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

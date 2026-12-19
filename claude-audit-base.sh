@@ -421,6 +421,32 @@ else
     echo "  ·  no action-risk table in CLAUDE.md (fine if the project acts only on its own code — kickoff 'Step 3. Who may push, merge, deploy or send')"
 fi
 
+# Pre-authorised actions (REFERENCE.md, 'Unattended running and reporting'). The owner may let one
+# exact command run without a prompt while away. Such a line must not outlive its date and must not be
+# a pattern: an expired or wildcard pre-authorisation is a standing permission nobody is watching.
+if [ -n "$CONTRACT_MD" ] && [ -f "$CONTRACT_MD" ]; then
+    pa_lines=$(grep -E 'Pre-authorised until [0-9]{4}-[0-9]{2}-[0-9]{2}: `[A-Za-z]+\([^`]*\)`' "$CONTRACT_MD" 2>/dev/null || true)
+    if [ -n "$pa_lines" ]; then
+        pa_today=$(date +%F)
+        while IFS= read -r pa; do
+            [ -z "$pa" ] && continue
+            pa_date=$(printf '%s' "$pa" | sed -E 's/.*Pre-authorised until ([0-9-]{10}).*/\1/')
+            pa_rule=$(printf '%s' "$pa" | sed -E 's/.*Pre-authorised until [0-9-]{10}: `([^`]*)`.*/\1/')
+            if [ "$pa_date" \< "$pa_today" ]; then
+                fail "pre-authorisation expired on $pa_date and is still listed: $pa_rule — remove the line from $CONTRACT_NAME and the allow entry from .claude/settings.json"
+            elif printf '%s' "$pa_rule" | grep -q '\*'; then
+                fail "pre-authorisation contains a wildcard: $pa_rule — it must be one exact command"
+            elif [ -f "$ar_settings" ] && perm_has "$ar_settings" allow "$pa_rule"; then
+                pass "pre-authorised until $pa_date, exact and wired under allow: $pa_rule"
+            else
+                warn "pre-authorised action is not under allow in .claude/settings.json, so it will still prompt: $pa_rule"
+            fi
+        done <<EOF
+$pa_lines
+EOF
+    fi
+fi
+
 # ═══════════════════════════════════════════════════════════════════════════
 section "GIT HYGIENE"
 # A pre-commit hook can refuse a newly staged secret, but it cannot catch one that was
