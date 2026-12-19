@@ -301,6 +301,19 @@ Also:
 - Subagents never push. Where one is allowed a single attempt, the stop condition is mechanical: "Attempt
   `git push` exactly once. If it fails for any reason, run zero further commands, output the error and the
   diff, and end. Auth/credential diagnosis is explicitly out of scope."
+- **Match the model to the job.** Mechanical lanes (inventory, broad search, rote edits, summarising logs,
+  simple classification) go to a cheaper model. Architecture, integration and final verification stay
+  with the strongest.
+- **The builder never judges its own work.** A subagent's report is a claim: rerun the check yourself and
+  read the test it wrote, because a test that cannot fail also reports green. The judge is a fresh session
+  or the owner. For a fix, use the brief, so the check is written by a different session from the builder.
+- **Protect the orchestrator's context.** Compaction is automatic and loses what was only said in
+  conversation. Keep the plan, the task list and progress in files; ask subagents for conclusions, not
+  dumps; before a restart, write the state down and commit it. See `REFERENCE.md`, "Unattended running and
+  reporting".
+- **Machine load.** One heavy job at a time across all sessions on the computer (a full test suite, a
+  build, a simulator), and parallelism below the number of cores. Nothing in this kit enforces this yet;
+  it is advice only.
 - Keep the work in flight to what the checks can absorb. More: `REFERENCE.md`, "Parallel work and subagents".
 
 ## Secrets
