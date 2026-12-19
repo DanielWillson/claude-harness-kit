@@ -38,6 +38,7 @@ plus building philosophy. The kit's documents live in this same directory.
 3. Pull companions when their step comes up, not before:
    - `llm-wiki-kickoff.md` → §1.5b, before scaffolding the wiki (Standard tier and up)
    - `claude-wiki-base.py` → §1.5b, copy to `wiki/wiki.py` — the wiki's maintenance engine
+   - `claude-worktree-cleanup.py` → Part 3.11a, copy to `scripts/worktree-cleanup.py` when work will run in parallel — lists finished worktrees, removes them only with `--apply`
      (lint/index/reconcile/stale/coverage/gaps/metrics); gitignore `wiki/.last-reconcile`
      (flow: `reconcile` → repair the listed pages → `lint` → `reconcile --mark-done` → commit)
    - `claude-audit-base.sh` → §1.6, copy to `scripts/audit.sh`, wire the TOOLING section

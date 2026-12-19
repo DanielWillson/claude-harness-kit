@@ -276,7 +276,7 @@ and which is right is a human call. The failure mode is the agent **quietly pick
 winner** (the more recent, or the more confident-sounding one) and burying the conflict —
 precisely how a confident-wrong fact enters and then propagates.
 
-Give it a standing home: a **`tensions.md`** register (append-only like `log.md`,
+Give it a standing home: a **`tensions.md`** register (append-only,
 frontmatter-exempt) — one row per unresolved conflict:
 
 ```
@@ -305,8 +305,8 @@ marker, against the costliest documented failure in the field (contradictory con
 wiki/
   SCHEMA.md      ← the contract for the wiki itself (conventions; the most important file)
   index.md       ← catalog/TOC (auto-generated list + a short curated intro)
-  log.md         ← append-only operation log; entries headed `## [YYYY-MM-DD] <op> | …`
-                   (the `[date] op` header is machine-parseable for the metrics ledger, §4)
+  (no log.md)    ← there is no hand-kept log. `wiki.py log` prints the wiki's history from git,
+                   so two changes made at the same time never have to edit one shared file
   tensions.md    ← standing register of contradictions the agent can't adjudicate (§2.10);
                    append-only, frontmatter-exempt. Omit until the first conflict is filed.
   <type>/        ← pages grouped by type
@@ -388,8 +388,7 @@ their place:
   code-spans so a page documenting the marker syntax isn't flagged.
 - **`metrics`** — a reliability ledger: a *snapshot* (pages by type/status,
   oversize, marker count, stale count) — the robust, useful-now part — plus
-  best-effort `log.md` op-cadence over time (defensive parsing; never crash on a
-  malformed line).
+  wiki commits per month, read from git.
 
 > ⚠️ **Catch uncommitted edits with `git diff HEAD`, not mtime.** The obvious gap
 > is that a commit-range `reconcile` only fires *after* a commit — and many
@@ -410,7 +409,7 @@ Two triggers:
   same-claim/opposite-verdict drift) → `lint` (then `stale`/`coverage`/`gaps`) and fix → a
   **rotating completeness spot-check** (read the 1–2 oldest-`updated` pages against their
   `code:`; stub a page for any load-bearing undocumented source; resolve a `gaps`
-  item) → `index` → append a `## [date] reconcile | …` line to `log.md` →
+  item) → `index` → (no log line to write: the commit message is the record, and `wiki.py log` prints it) →
   **`reconcile --mark-done`** (only now, after the flagged pages are repaired and lint is
   clean — the marker does not move on its own while pages are flagged) → a
   **scoped commit** of the wiki dir (§2.7). In short: reconcile, repair the listed pages,
@@ -470,7 +469,7 @@ never hide behind a passing check.
 2. **Decide the boundaries.** Always-loaded invariant (contract) vs. on-demand
    depth (wiki) vs. user-level pref (memory). Choose the safety model (§2.8). Write
    both in SCHEMA.md.
-3. **Scaffold:** `wiki/` dirs, `SCHEMA.md`, `index.md`, `log.md`, the maintenance
+3. **Scaffold:** `wiki/` dirs, `SCHEMA.md`, `index.md`, the maintenance
    script (seeded from the kit's `claude-wiki-base.py` — §4). Add the **read-and-write mandate** to the contract: *"before working on a
    subsystem, read `wiki/index.md` + the relevant page; project knowledge goes in the repo
    (wiki + contract), never in machine-local `~/.claude` memory."* Both halves are
@@ -705,7 +704,7 @@ because the artifact appears at two stages. Safeguarded in the audit.
 - [ ] Chose the safety model (LLM-only vs human-reviewed) and the three memory boundaries; wrote both in SCHEMA.md
 - [ ] Defined page types + lean frontmatter (incl. the `code:` reconcile field) + the GAP/UNVERIFIED/CONFLICT markers
 - [ ] For no-`code:` pages: a `verified:` date + a `stale` age-check (§2.1a); a `tensions.md` register for contradictions the agent can't adjudicate (§2.10)
-- [ ] Scaffolded `wiki/` + `SCHEMA.md` + `index.md` + `log.md` (parseable `## [date] op` headers) + maintenance script seeded from `claude-wiki-base.py` (→ `wiki/wiki.py`; `.last-reconcile` gitignored)
+- [ ] Scaffolded `wiki/` + `SCHEMA.md` + `index.md` (no `log.md`: history comes from git via `wiki.py log`) + maintenance script seeded from `claude-wiki-base.py` (→ `wiki/wiki.py`; `.last-reconcile` gitignored)
 - [ ] Maintenance script: lint, index, reconcile (committed **+ `git diff HEAD` uncommitted**, `--diff`; `--mark-done` after the flagged pages are repaired), stale, coverage, gaps, metrics
 - [ ] Added the read mandate to the contract; kept invariants there, moved depth to the wiki, migrated project knowledge out of machine-local memory
 - [ ] Migrated by *moving* (not rewriting); fixed every old-path reference across **all** file types; re-grepped to zero

@@ -478,7 +478,7 @@ if git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
     #   (3) The root docs HARNESS_LOG.md / HARNESS_MANIFEST.md / TOOL_INVENTORY.md / RUNBOOK.md are in
     #       NEITHER clause by design: the kit ships them at their output name, so a project's copy
     #       is a legitimate output and there is no distinct source form to catch.
-    tracked_kit=$(git -C "$ROOT" ls-files | grep -iE '(^|/)(claude-project-kickoff|claude-project-adoption|llm-wiki-kickoff|claude-audit-base(\.selftest)?|claude-eval-base|claude-wiki-base(\.selftest)?|securing-claude-sessions|prd-template|readme-template)\.(md|sh|py)$|(^|/)evals-template/' || true)
+    tracked_kit=$(git -C "$ROOT" ls-files | grep -iE '(^|/)(claude-project-kickoff|claude-project-adoption|llm-wiki-kickoff|claude-audit-base(\.selftest)?|claude-eval-base|claude-wiki-base(\.selftest)?|claude-worktree-cleanup(\.selftest)?|securing-claude-sessions|prd-template|readme-template)\.(md|sh|py)$|(^|/)evals-template/' || true)
     [ -n "$tracked_kit" ] && { warn "Harness Kit scaffolding committed — it's one-time; keep sources out of the repo (outputs persist, sources don't)"; echo "$tracked_kit" | sed 's/^/       /'; } \
                           || pass "no Harness Kit scaffolding committed"
     # Secret pre-commit hook actually enabled? (kickoff §1.3b) A tracked hooks/ dir only

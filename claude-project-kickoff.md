@@ -1771,6 +1771,38 @@ don't have.
     `.claude/worktrees/` already does exactly this) and gitignore that path, so the
     isolated tree still lives inside the write boundary. (Pushing is stricter still:
     committing is per-tree, but **pushing is never a fan-out subagent's job at all** — #15.)
+11a. **Parallel work on one machine: five defaults.** Many agents on one computer fail in the
+    same few ways: changes collide on a file they all must edit, every worktree carries its own
+    copy of the dependencies and build cache, and finished worktrees are never taken away.
+    - **No step may require every change to edit the same file.** A log that each change
+      appends to, or an index each branch regenerates and commits, makes concurrent changes
+      conflict by construction. Derive such things instead: the wiki's history is printed from
+      git (`wiki.py log`), and generated views (the wiki index, a changelog) are regenerated on
+      the main branch after a merge, not committed by every branch.
+    - **Keep build caches shared, not per session.** Leave caches at their normal per-user
+      location (Go's build and module caches, `~/.cache/uv`, `~/.npm`) and make those paths
+      writable in the machine-level sandbox settings (`templates/managed-settings.template.json`
+      lists them). Do not redirect a cache into a session's scratch folder: that makes one copy
+      per session. Under a locked machine floor a repository's own `allowWrite` entries are
+      ignored, so this belongs in the machine-level or user-level file.
+    - **Thin worktrees.** For worktrees Claude Code creates, `worktree.symlinkDirectories`
+      shares a dependency folder and `worktree.sparsePaths` checks out only part of a large
+      repository (always include `.claude`). Share a dependency folder only between worktrees
+      whose lockfile is identical; a different lockfile gets its own install. The exact keys
+      and an example are in `templates/README.md`. These settings do not apply to worktrees
+      made by hand with `git worktree add`.
+    - **Remove worktrees when their work is merged.** `scripts/worktree-cleanup.py` (seeded
+      from `claude-worktree-cleanup.py`) lists what it would remove and changes nothing until
+      run with `--apply`. It removes only by state: merged, clean, no ignored data outside
+      build output, not linked into by another worktree, not locked, idle. Run it at the start
+      of a session that will fan out. It never removes by age alone and never forces.
+    - **Send overflow to cloud sessions** (`claude --cloud "task"`) when the machine is busy:
+      they use no local disk. A cloud session reads the repository's own `.claude/settings.json`
+      but NOT this computer's machine-level or user-level settings, so send only work whose
+      data, identity and permissions fit what the repository's settings and the cloud
+      environment allow. Push the branch first; the session clones from GitHub.
+    Also bound the work in flight to what can be integrated: more finished branches than the
+    checks can absorb is inventory, not progress.
 12. **Schema-type the *verdicts*; verify the *work* on disk.** Structured agent output
     is now validated at the tool-call layer with retry-on-mismatch (and headless runs
     take a JSON schema), so use schemas freely for reports, verdicts, and work-lists —
@@ -1848,6 +1880,7 @@ don't have.
 - [ ] generic **managed** floor installed at `/Library/Application Support/ClaudeCode/` (no-bypass + credential denies + OS sandbox + irreversible-op `ask` gates) from `templates/managed-settings.template.json`, **genericized** (no machine-specific hosts)
 - [ ] `claude doctor` (invalid keys silently stripped) + `/status` (source = `managed`) run after install; sandbox rolled out via shakeout → inventory-poll → flip `allowUnsandboxedCommands:false` (Part 0)
 - [ ] floor **proved to bite**: `~/.ssh/id_rsa` read blocked · `cat .env` blocked · `git push --force` prompts · bypass mode rejected (source `managed`)
+- [ ] (if work will run in parallel) `scripts/worktree-cleanup.py` seeded; a dry run lists what it would remove; no step requires every change to edit one shared file (Part 3.11a)
 - [ ] **canaries live-fired** (Part 0 "Verify the floor bites"): `kit-canary-denied` denied in the main loop **and from a subagent** · `kit-canary-excluded` denied (else exclusion bypasses deny — record it) · re-run after every Claude Code upgrade, logged in `HARNESS_LOG.md`
 - [ ] floor **proved to FLOW** (Part 0 "Verify the floor flows"): agent-driven `git push` of a throwaway branch **succeeds** after its ask-prompt — a broken sanctioned path manufactures route-around pressure; fix the push path before any agent is told to push
 

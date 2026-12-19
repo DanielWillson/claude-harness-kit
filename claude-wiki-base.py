@@ -9,17 +9,20 @@ Subcommands (each earned its place — the spec is llm-wiki-kickoff.md §4):
     lint                  frontmatter valid · every [[link]] resolves · code: paths exist ·
                           orphan floor · oversize advisory · open-tension age warn
     index                 regenerate the auto-catalog block of index.md from frontmatter
-    reconcile [RANGE] [--diff]
+    log [N]               print the wiki's last N changes from git (default 30). Derived, not
+                          written: there is no log file for every change to edit
+    reconcile [RANGE] [--diff] [--mark-done]
                           pages whose code: files changed — committed since the last run
                           (marker file) AND uncommitted (git diff HEAD) — plus each flagged
-                          page's linked-but-unflagged neighbours (§2.9)
+                          page's linked-but-unflagged neighbours (§2.9). The marker moves only
+                          when nothing is flagged, or with --mark-done after the repair
     stale                 pages whose updated: predates the last commit touching their code:,
                           pages with uncommitted code: edits, and no-code: pages whose
                           verified: clock has run out (§2.1a)
     coverage              source files under the code dirs that no page documents (advisory)
     gaps                  every GAP / UNVERIFIED / CONFLICT marker across the wiki
     metrics               snapshot (pages by type/status, oversize, markers, stale) +
-                          best-effort log.md op cadence (defensive; never crashes)
+                          wiki commits per month, read from git
 
 Design rules inherited from the guide, enforced here:
   - FAIL LOUD: a check that cannot run reports UNCHECKED (an error), never a silent pass.
@@ -490,23 +493,36 @@ def cmd_metrics(_args):
           + ", ".join(f"{t}={n}" for t, n in sorted(by_type.items())))
     print(f"by status: " + ", ".join(f"{s}={n}" for s, n in sorted(by_status.items()))
           + f"  |  oversize: {oversize}  |  markers: {markers}")
-    log = os.path.join(WIKI_DIR, "log.md")
-    if os.path.exists(log):
-        cadence = defaultdict(int)
-        for line in read("log.md").splitlines():   # defensive: never crash on a bad line
-            m = re.match(r"^##\s*\[(\d{4})-(\d{2})-\d{2}\]\s*(\S+)", line)
-            if m:
-                cadence[f"{m.group(1)}-{m.group(2)}"] += 1
-        if cadence:
-            print("log.md ops/month: "
-                  + ", ".join(f"{k}={v}" for k, v in sorted(cadence.items())))
-        else:
-            print(DOT + "log.md present but no parseable '## [date] op' headers yet")
+    # Activity comes from git, not from a hand-kept log file: a file every change must append to
+    # makes concurrent changes collide, and a written log goes stale. `log` prints the same history.
+    out = git("log", "--date=format:%Y-%m", "--format=%ad", "--", WIKI_DIR, ok_fail=True)
+    cadence = defaultdict(int)
+    for line in (out or "").splitlines():
+        if line.strip():
+            cadence[line.strip()] += 1
+    if cadence:
+        print("wiki commits/month (from git): "
+              + ", ".join(f"{k}={v}" for k, v in sorted(cadence.items())))
+    else:
+        print(DOT + "no git history for the wiki yet")
+    return 0
+
+
+# ── log ──────────────────────────────────────────────────────────────────────
+def cmd_log(args):
+    """Print the wiki's history from git. Nothing is written: the log is derived, so two changes
+    made at the same time never have to edit the same file."""
+    n = args[0] if args and args[0].isdigit() else "30"
+    out = git("log", "-n", n, "--date=short", "--format=## [%ad] %s  (%h)", "--", WIKI_DIR, ok_fail=True)
+    if not out:
+        print(DOT + "no git history for the wiki yet (or not a git repo)")
+        return 0
+    print(out)
     return 0
 
 
 # ── dispatch ─────────────────────────────────────────────────────────────────
-DISPATCH = {"lint": cmd_lint, "index": cmd_index, "reconcile": cmd_reconcile,
+DISPATCH = {"log": cmd_log, "lint": cmd_lint, "index": cmd_index, "reconcile": cmd_reconcile,
             "stale": cmd_stale, "coverage": cmd_coverage, "gaps": cmd_gaps,
             "metrics": cmd_metrics}
 

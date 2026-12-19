@@ -243,3 +243,29 @@ See **`../CHEATSHEET.md`** for the verified mechanics behind all of this.
 >
 > **Managed can only be a *template* here.** It is root-owned and hand-placed; a repo can never *activate* a managed
 > file. The repo carries the template; you install it by hand.
+
+## Parallel work: thin worktrees (optional, per project)
+
+For worktrees that Claude Code itself creates, two settings keep each one small. They go in the
+project's `.claude/settings.json` (or user settings). Valid JSON, no comments:
+
+```json
+{
+  "worktree": {
+    "symlinkDirectories": ["node_modules"],
+    "sparsePaths": [".claude", "packages/my-app", "shared/utils"]
+  }
+}
+```
+
+- `symlinkDirectories`: folders (relative to the repository root) that each worktree links to
+  instead of copying. Use it only for a dependency folder that is identical across the
+  worktrees, meaning the same lockfile. If one branch changes the lockfile, it needs its own
+  install.
+- `sparsePaths`: check out only these paths. Always include `.claude`, or the worktree loses
+  its settings and rules. Include everything the build and the tests read.
+- Neither applies to a worktree made by hand with `git worktree add`.
+- Confirm the key names against the current Claude Code settings reference before relying on
+  them; they were read from the documentation in December 2026 and not exercised here.
+
+To take finished worktrees away, see `claude-worktree-cleanup.py` (kickoff Part 3.11a).

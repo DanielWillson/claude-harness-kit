@@ -33,7 +33,7 @@
     "allowUnsandboxedCommands": false,
     "excludedCommands": ["gh *", "gcloud *", "terraform *", "docker *", "brew *", "kit-canary-excluded *"],
     "filesystem": {
-      "allowWrite": ["~/.cache/uv", "~/.cache/pip", "~/.local/share/uv", "~/.npm"],
+      "allowWrite": ["~/.cache/uv", "~/.cache/pip", "~/.local/share/uv", "~/.npm", "~/Library/Caches/go-build", "~/.cache/go-build", "~/go/pkg/mod"],
       "denyRead": ["~/.claude/projects"]
     },
     "credentials": { "files": [

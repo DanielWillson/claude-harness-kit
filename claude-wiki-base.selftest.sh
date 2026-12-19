@@ -52,7 +52,7 @@ t "index regenerates + preserves curated intro"  0 "regenerated" index
 grep -q "curated intro line" wiki/index.md && { echo "  ✓  curated intro survived"; PASS=$((PASS+1)); } \
     || { echo "  ✗  curated intro lost"; FAIL=$((FAIL+1)); }
 t "index is idempotent on second run"            0 "already current" index
-t "metrics runs; malformed log line tolerated"   0 "ops/month" metrics
+t "metrics counts wiki commits from git"         0 "commits/month" metrics
 t "gaps: clean fixture has zero markers"         0 "0 marker(s)" gaps
 
 # ── reconcile: uncommitted code edit flags the page + surfaces the neighbour ─
@@ -61,6 +61,7 @@ echo "def main(): return 1" > src/app.py
 t "reconcile flags page on uncommitted code edit" 0 "app-core.md" reconcile
 # Progress is recorded only after the repair: flagged pages leave the marker where it was,
 # so an interrupted run lists them again; --mark-done records the point once they are fixed.
+t "log prints the wiki history from git"          0 "## [" log
 t "reconcile with flagged pages keeps the marker" 0 "marker NOT moved" reconcile
 t "reconcile --mark-done records the point"       0 "marker updated" reconcile --mark-done
 git checkout -q -- src/app.py
