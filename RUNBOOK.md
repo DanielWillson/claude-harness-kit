@@ -47,8 +47,8 @@ Now find the blast radius. Check, as applicable:
 
 ## 5. Safeguard — so it can't happen the same way twice
 Only after the system is stable:
-- **Add a check that would have caught this automatically** — a test, a lint rule, a script
-  assertion, a deny/ask gate. A fix without a guard invites the same mistake back.
+- **Fix the cause.** Add a check (a test, a lint rule, a script assertion, a deny or ask rule) only
+  where it would catch this coming back, and record beside it why it exists.
 - **Write it up.** If this project keeps a knowledge base or wiki, add an incident page in whatever
   shape it uses — *what happened → root cause → what you tried that didn't work → the fix.* No wiki?
   Keep a short durable note somewhere it'll be found (a `CHANGELOG`, an incidents file). The point is

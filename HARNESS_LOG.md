@@ -48,8 +48,7 @@ Each entry carries these fields:
 
 This log is **portable on purpose.** Because the filename (`HARNESS_LOG.md`) and location (the
 repo **root**) are fixed, and every entry holds the **same shape**, an agent handed *another*
-kit-derived repo's log can read it and surface what's worth borrowing (kickoff §1.6a,
-*cross-repo learning*). "Machine-legible" needs **no parser** — just a shape held consistently:
+kit-derived repo's log can read it and surface what's worth borrowing (*cross-repo learning*). "Machine-legible" needs **no parser** — just a shape held consistently:
 
 - **One entry per change, newest-first,** each opening with a header line
   `## YYYY-MM-DD — <short title>` (the *date* lives in the header).

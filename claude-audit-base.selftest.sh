@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Self-test for claude-audit-base.sh. It builds a throwaway project and checks three outcomes:
+# Self-test for claude-audit-base.sh. It builds a throwaway project and checks four outcomes:
 #   1. A secret the audit finds is never printed (a found secret must not reach a transcript or CI log).
 #   2. A rule the action-risk table says is gated, but which sits under "allow" or is missing, FAILS.
 #   3. The exit code is the result: 1 on any FAIL, 0 when there are only warnings.
+#   4. The contract file's "Harness seeded from" line: absent is a note, unfilled WARNS, filled passes.
 # Everything here is fake. No network, no real credentials.
 set -uo pipefail
 KIT="$(cd "$(dirname "$0")" && pwd)"
@@ -41,6 +42,17 @@ out="$(AUDIT_SKIP_SCA=1 bash scripts/audit.sh 2>&1)"; rc=$?
 printf '%s' "$out" | grep -q 'action-risk gates wired' && ok "correctly wired rules pass" || bad "correctly wired rules did not pass"
 printf '%s' "$out" | grep -q 'RESULT: FAIL' && bad "clean fixture still reports FAIL" || ok "no FAIL on the corrected fixture"
 [ "$rc" -eq 0 ] && ok "exit 0 when there are only warnings" || bad "expected exit 0 with warnings only, got $rc"
+
+# The "Harness seeded from" line of the contract file: absent is a note, unfilled WARNs, filled passes.
+printf '%s' "$out" | grep -q "·  no 'Harness seeded from' line in CLAUDE.md" && ok "an absent seeded-from line is a non-scoring note" || bad "an absent seeded-from line was not noted"
+printf 'Harness seeded from claude-harness-kit at commit <kit commit> on <YYYY-MM-DD>.\n' >> CLAUDE.md
+out="$(AUDIT_SKIP_SCA=1 bash scripts/audit.sh 2>&1)"; rc=$?
+printf '%s' "$out" | grep -q "⚠  CLAUDE.md 'Harness seeded from' line is UNFILLED" && ok "an unfilled seeded-from line WARNS" || bad "an unfilled seeded-from line did not warn"
+[ "$rc" -eq 0 ] && ok "an unfilled seeded-from line does not fail the audit" || bad "expected exit 0 with an unfilled seeded-from line, got $rc"
+sed 's/<kit commit>/0123abc/; s/<YYYY-MM-DD>/2026-01-02/' CLAUDE.md > CLAUDE.md.new && mv CLAUDE.md.new CLAUDE.md
+out="$(AUDIT_SKIP_SCA=1 bash scripts/audit.sh 2>&1)"; rc=$?
+printf '%s' "$out" | grep -q "✓  CLAUDE.md 'Harness seeded from' line is filled" && ok "a filled seeded-from line passes" || bad "a filled seeded-from line did not pass"
+printf '%s' "$out" | grep -q 'HARNESS_LOG' && bad "the audit still mentions HARNESS_LOG.md" || ok "no check requires HARNESS_LOG.md"
 
 echo
 echo "audit-base selftest: $PASS passed, $FAIL failed"

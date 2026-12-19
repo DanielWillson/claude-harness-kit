@@ -10,7 +10,7 @@
 # crafted hook JSON to the guard on stdin and asserts the exit code: 2 = BLOCK, 0 = DEFER.
 # (It checks the guard FIRES on given inputs; it does NOT prove the hook is REGISTERED,
 # nor that it fires inside an Agent subagent — those are live-session checks, see the
-# kit's canary live-fire protocol in templates/README.md.)
+# kit's canary protocol in REFERENCE.md, "Canaries".)
 #
 # THREE SECTIONS:
 #   MUST-BLOCK  — incident commands + WRAPPED variants a prefix-glob deny rule misses.

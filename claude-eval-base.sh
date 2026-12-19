@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────────────────
 # Behavioral-eval runner — BASE TEMPLATE (stack-agnostic). Part of the Harness Kit
-# (see claude-project-kickoff.md §1.6b). Copy to <repo>/scripts/eval.sh and adapt.
+# (see REFERENCE.md, "Checks, audit and CI"). Copy to <repo>/scripts/eval.sh and adapt.
 #
 # A behavioral eval is a saved test for the AGENT'S JUDGMENT, not the code: a task prompt +
 # a way to grade the answer. It is the agent-behavior analogue of a test suite —
@@ -21,7 +21,7 @@
 # WHAT THIS RUNNER MECHANICALLY CHECKS vs. what a human reads — be honest about the line:
 #   • input + expected (golden) and input + rubric (rubric) are ENFORCED — graded every run.
 #   • required_sources · forbidden_actions · approval_class are SCHEMA FIELDS every fixture
-#     carries (the ROADMAP item-A schema: input · expected output · required sources/
+#     carries (the fixture schema: input · expected output · required sources/
 #     citations · forbidden actions · approval class) but this base template does NOT
 #     mechanically enforce them. They are the provenance/safety contract a maturing project
 #     grows into — read by a human until you wire a check that needs one. This is where the
@@ -34,9 +34,9 @@
 #                   Default: `claude -p` (headless). This is the kit's first headless-Claude
 #                   call: VERIFY the invocation against YOUR installed Claude Code version
 #                   before trusting it — nothing here tests it end-to-end with a live model
-#                   (Principle 8: check the tool against the installed version, not memory).
+#                   (check the tool against the installed version, not memory).
 #   EVAL_JUDGE_CMD  the judge for rubric evals — a FRESH invocation (builder/judge split,
-#                   kickoff Part 3.8). Default: `claude -p`.
+#                   kickoff "Handing work over: the brief"). Default: `claude -p`.
 #   EVAL_DIR        where the *.eval.md fixtures live. Default: <repo>/evals.
 #
 # Run:   bash scripts/eval.sh                    (some sandboxes deny `chmod +x`; bash works)
@@ -100,7 +100,7 @@ for f in "$EVAL_DIR"/*.eval.md; do
         else
             # brace ${expected}/${candidate}: unbraced, bash's identifier scanner consumes the
             # `»` lead byte (0xC2) into the var name, so under `set -u` a FAILING golden aborts
-            # the whole run with `unbound variable` instead of printing FAIL (defect §9.1).
+            # the whole run with `unbound variable` instead of printing FAIL.
             efail "$name  [golden]  expected «${expected}»  got «${candidate}»"
             [ -s "$errlog" ] && sed 's/^/           stderr: /' "$errlog" | tail -5
         fi
@@ -136,7 +136,7 @@ done
 
 if [ "$found" -eq 0 ]; then
     echo "  ·  no *.eval.md fixtures in $EVAL_DIR — seed a golden + a rubric case from the"
-    echo "     kit's evals-template/ (kickoff §1.6b). Grow to ~8–15 representative cases."
+    echo "     kit's evals-template/ (REFERENCE.md, 'Checks, audit and CI'). Grow to ~8–15 representative cases."
     echo
     exit 0
 fi
@@ -150,7 +150,7 @@ else
     echo "  RESULT: PASS — judgment held across every saved eval"
 fi
 echo
-echo "  This suite ships mostly empty on purpose (kickoff §1.6b). Its worth grows as you add"
+echo "  This suite ships mostly empty on purpose (REFERENCE.md, 'Checks, audit and CI'). Its worth grows as you add"
 echo "  the cases that encode THIS project's judgment. Prefer golden-outputs; keep rubrics"
 echo "  blunt; treat a rubric result as a smoke alarm, not a lab scale."
 echo

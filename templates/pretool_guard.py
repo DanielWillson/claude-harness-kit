@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 PreToolUse credential/secret guard — BASE TEMPLATE (stack-agnostic). Part of the
-Harness Kit (see claude-project-kickoff.md, securing-claude-sessions.md, and
+Harness Kit (see REFERENCE.md, "Hooks and guards", and
 wiki/decisions/2026-07-credential-incident.md).
 
 WHAT THIS IS
@@ -24,16 +24,17 @@ WHY SHIP A HOOK AT ALL (the kit's default is deny rules; this is the power optio
 HONEST LIMIT (a regex is a sieve, never a boundary)
   Forms that SPLIT the command text still evade — `subprocess.run(["gh","auth","token"])`,
   or a command assembled from shell variables. The real boundary is capability-removal
-  (fan-out workers don't push/fetch — kickoff Part 3 #15) + the OS sandbox. This guard
+  (fan-out workers don't push/fetch — kickoff "Parallel work") + the OS sandbox. This guard
   raises the cost of the easy leaks; it does not make leaking impossible. The self-test
   (pretool_guard.selftest.sh) pins BOTH the forms it catches and the ones it does not.
 
 HOW TO WIRE IT (committed, editable — the lean default)
   1. Copy this file to <repo>/hooks/pretool_guard.py and the self-test beside it.
-  2. In .claude/settings.json, register a PreToolUse hook (see templates/README.md
-     "Shipping the PreToolUse guard hook"):
+  2. In .claude/settings.json, register a PreToolUse hook (see REFERENCE.md,
+     "The PreToolUse guard (optional)"). Keep "onFailure": "block": without it a hook
+     that crashes or times out lets the action through.
        "hooks": { "PreToolUse": [ { "matcher": "Bash|Read|Edit|Write|MultiEdit",
-         "hooks": [ { "type": "command",
+         "hooks": [ { "type": "command", "onFailure": "block",
            "command": "python3 \"$CLAUDE_PROJECT_DIR/hooks/pretool_guard.py\"" } ] } ] }
   3. Add "Edit(hooks/**)" / "Write(hooks/**)" to permissions.deny so the agent can't
      edit the guard it is subject to (already in templates/project.settings.json).

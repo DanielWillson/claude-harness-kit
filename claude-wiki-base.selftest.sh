@@ -3,7 +3,7 @@
 #
 # The kit's own doctrine, aimed at its newest verifier: prove each check FIRES on a
 # deliberately-broken fixture, and that a clean fixture passes — a checker whose FAIL
-# path was never exercised reads as protection while protecting nothing (§1.6 item H;
+# path was never exercised reads as protection while protecting nothing (REFERENCE.md, "Checks, audit and CI";
 # the eval-runner selftest is the precedent). Deterministic, no live model, no network.
 # Run from anywhere: bash claude-wiki-base.selftest.sh   (CI runs it on push/PR.)
 set -uo pipefail
