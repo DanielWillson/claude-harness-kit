@@ -75,7 +75,11 @@ recommends for feature work, applied to the harness itself.)
 
 The per-repo floor is not gap-driven; it is unconditional and identical to greenfield:
 committed `.claude/settings.json` with secret-read denies, enforcement-file denies, the
-`ask` gate on push/merge, the Stop hook — on top of the Part 0 machine floor. Two
+`ask` gate on push/merge (including writing `gh api` calls) — on top of the Part 0 machine
+floor. Nothing auto-commits: the agent commits its own work in small logical commits and
+reports anything left uncommitted. And the `ask` gate is a pause, not a control — the same
+merge is reachable through other interfaces; only a GitHub-side rule (branch protection or a
+ruleset, with the agent on a non-admin identity) actually prevents a merge. Two
 adoption-specific additions:
 
 - **A tracked secret is a live incident, not a checklist item.** If step 0 found one:
@@ -138,10 +142,10 @@ plus audit guards; graduate to the wiki when the project outgrows them.
 Everything after the floor + baseline arrives **incrementally, pulled by real events**, not
 as a big-bang harness sprint that halts feature work:
 
-- Every bug fixed from now on leaves its three-part trail (the routing rule, Principle 2,
-  applied to a bug fix — it touches three of the four homes; a fix doesn't change *intended*
-  behavior, so the spec isn't in its trail): a guardrail line, an audit grep, a wiki incident
-  page. Six weeks of ordinary work builds more real harness than any retrofit weekend.
+- Every bug fixed from now on is fixed at its **cause**, with the **user-visible outcome
+  tested**. A guardrail line, an audit check or a wiki incident page is added only where it
+  would actually stop the failure returning (the routing rule, Principle 2, says where each
+  goes); a check records the reason it exists so it can be retired later (kickoff §1.6).
 - The maturity triggers (kickoff §1.3a) fire on the same intake answers as greenfield:
   first real credential → the secret add-ons; a second committer → server-side branch
   protection + CODEOWNERS + audit-in-CI (§1.3b).
@@ -157,18 +161,11 @@ Adoption is *done enough* when: the floor is committed and **proven to bite** (k
 §1.4 — a denied secret read actually blocks); `bash scripts/audit.sh` runs the team's real
 checks and FAILs on a tracked secret; `CLAUDE.md` exists with only evidence-backed lines
 and the knowledge-routing block; the wiki holds at least three real incident/decision
-pages (or the project has consciously deferred it); and the next fixed bug leaves all
-three artifacts behind. Everything else is the safety net's job.
+pages (or the project has consciously deferred it); and the next fixed bug is fixed at its
+cause with the user-visible outcome tested. Everything else is the safety net's job.
 
-**Verify that with a verifier, not by re-reading this list.** `bash scripts/kit-conformance.sh`
-(kickoff §1.6c, ROADMAP item O) is the machine check of the roster above — it **FAILs** only what
-no correct adoption could omit (a `CLAUDE.md`, the `.claude/settings.json` floor file, a valid
-`scripts/audit.sh`) and **WARNs** what a lean adoption may legitimately skip (wiki, evals, a named
-reviewer, action-risk gates — and, concordant with the audit, a settings floor that guards writes
-but not reads), so a retrofit is done-enough when it reports **zero FAIL**. On a large existing
-codebase, run it as a **fan-out** — one sub-agent per area, each loading only its slice (§0a's
-"fan the broad sweeps out to subagents," Part 3.13) — so no single context has to hold the whole
-kit; that is the same posture as the §1.4 "prove it bites" discipline this guide opens with.
+**Verify that with evidence, not by re-reading this list:** show the `bash scripts/audit.sh`
+RESULT line (it exits 0 when nothing FAILED, 1 on any FAIL) and the §1.4 bite-test results.
 
 ## 6. Re-review as the kit evolves — kit-update proposals (item Y)
 
@@ -214,8 +211,8 @@ next run diffs from **here**, so it never re-raises what you already declined �
 lapses* (you declined a team-scale item as a solo dev; a second committer later arrives; now it
 fits). No new fields — the lean six carry it.
 
-**Where this sits.** Y is the forward sibling of the **Definition of Done** above and of **item O**:
-`bash scripts/kit-conformance.sh` tells you what's *missing* against the kit you adopted; Y tells you
+**Where this sits.** Y is the forward sibling of the **Definition of Done** above: the DoD
+tells you what's *missing* against the kit you adopted; Y tells you
 what's *newly available* since. (When the harness manifest — **item W**, still *planned* — exists, a
 mature repo would record each accepted upgrade there.) **Scale honestly:** a small, stable repo may
 run this once a year or never — a capability held in reserve, not a chore.

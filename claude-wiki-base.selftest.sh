@@ -59,6 +59,10 @@ t "gaps: clean fixture has zero markers"         0 "0 marker(s)" gaps
 git add wiki/index.md && git commit -qm idx
 echo "def main(): return 1" > src/app.py
 t "reconcile flags page on uncommitted code edit" 0 "app-core.md" reconcile
+# Progress is recorded only after the repair: flagged pages leave the marker where it was,
+# so an interrupted run lists them again; --mark-done records the point once they are fixed.
+t "reconcile with flagged pages keeps the marker" 0 "marker NOT moved" reconcile
+t "reconcile --mark-done records the point"       0 "marker updated" reconcile --mark-done
 git checkout -q -- src/app.py
 
 # ── now break things, one at a time, and assert each check FIRES ─────────────

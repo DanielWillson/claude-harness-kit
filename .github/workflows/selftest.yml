@@ -14,9 +14,6 @@
 # Linux/glibc. On a Linux-only runner the crash may not fire even on reverted code, so
 # the Bug-1 half of the guard would silently no-op — macOS is where a revert actually
 # bites. (Bug 2, the verdict-flip, is locale-independent and guards on any runner.)
-#
-# Room to grow: add `bash scripts/kit-conformance.sh` (the kit checked against itself)
-# as a third gate when that's wanted.
 # ─────────────────────────────────────────────────────────────────────────────
 name: kit-selftest
 
@@ -65,6 +62,10 @@ jobs:
             if python3 -m py_compile "$f"; then echo "  ok    $f"; else echo "  FAIL  $f"; rc=1; fi
           done < <(find . -name '*.py' -not -path './.git/*')
           exit $rc
+
+      - name: Audit self-test (found secrets never printed; allow is not a gate; exit code is the result)
+        shell: bash
+        run: bash claude-audit-base.selftest.sh
 
       - name: Wiki-engine regression self-test (claude-wiki-base.py FAIL paths)
         shell: bash

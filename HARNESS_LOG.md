@@ -10,9 +10,8 @@
 > the model can't be trusted to get that thing right on its own. This log records the bet —
 > *what* changed and *why* — so a later reader (you, a teammate, or a future agent) can tell
 > which changes earned their keep and which were dead weight, instead of assuming. It is the
-> **qualitative flight recorder**; its quantitative companion is `scripts/harness-metrics.sh`,
-> which logs the *numbers*. This file holds the *reasons* — **a human writes it; the metrics
-> script never touches it.**
+> **flight recorder** of harness changes and holds the *reasons* — **a human writes it; no
+> script touches it.** If a number matters, write it in an entry as a human note.
 
 ## How to use it
 

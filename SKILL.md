@@ -30,22 +30,26 @@ plus building philosophy. The kit's documents live in this same directory.
    hardening (Part 0), the per-project setup ritual with its ten-question intake
    (Part 1), the building principles (Part 2), and the autonomous/multi-agent playbook
    (Part 3).
-2. Execute Part 1 for *this* project, adapting every example to the user's actual stack —
+2. Follow the guide's **Order of work** (stated at its top): after the safety setup, make one
+   real user action work end to end on its intended target before the wiki, audit, evals or any
+   parallel work. Execute Part 1 for *this* project in that order, adapting every example to the user's actual stack —
    the guide is explicit that every concrete tool it names is an example, not an
    assumption.
 3. Pull companions when their step comes up, not before:
    - `llm-wiki-kickoff.md` → §1.5b, before scaffolding the wiki (Standard tier and up)
    - `claude-wiki-base.py` → §1.5b, copy to `wiki/wiki.py` — the wiki's maintenance engine
      (lint/index/reconcile/stale/coverage/gaps/metrics); gitignore `wiki/.last-reconcile`
+     (flow: `reconcile` → repair the listed pages → `lint` → `reconcile --mark-done` → commit)
    - `claude-audit-base.sh` → §1.6, copy to `scripts/audit.sh`, wire the TOOLING section
    - `claude-eval-base.sh` + `evals-template/` → §1.6b, copy to `scripts/eval.sh` + `evals/` (non-throwaway — the judgment verifier)
-   - `scripts/harness-metrics.sh` + `HARNESS_LOG.md` → §1.6a, copy the script into the project + seed `HARNESS_LOG.md` at the repo root (non-throwaway — the ROI gauge)
+   - `HARNESS_LOG.md` → §1.6a, seed it at the repo root and fill the version stamp (non-throwaway)
    - `readme-template.md` → §1.5c, the human-facing README
    - `prd-template.md` → §1.7, hand to the user to fill in if no spec exists
    - `templates/` + `CHEATSHEET.md` → Part 0 / §1.3, the settings layers
    - `templates/pretool_guard.py` + `.selftest.sh` → §1.3, **only if the project handles credentials**
      (publishes, calls an authed API, holds a token) — the optional PreToolUse guard hook that catches
-     wrapped credential-printing deny rules miss; a code-only project skips it (templates/README)
+     wrapped credential-printing deny rules miss; a code-only project skips it (templates/README).
+     Wire it with `"onFailure": "block"` (Claude Code 2.1.295+), or a crashed hook lets the action through
    - `securing-claude-sessions.md` → only if the user wants the security model explained
 4. Confirm setup, remind the user to enter auto mode and restart so the sandbox
    initializes (§1.7), then ask for the spec.
@@ -55,7 +59,7 @@ plus building philosophy. The kit's documents live in this same directory.
 - The kit is scaffolding, used once. **Never copy its files into the project repo**, and
   never `@`-import them from the project's `CLAUDE.md`. Only the ritual's *outputs*
   persist: `CLAUDE.md`, `.claude/settings.json`, `scripts/audit.sh`, `scripts/eval.sh`,
-  `scripts/harness-metrics.sh`, `evals/`, `HARNESS_LOG.md`, `wiki/`, `README.md`, the filled-in PRD —
+  `evals/`, `HARNESS_LOG.md`, `wiki/`, `README.md`, the filled-in PRD —
   plus, for a credential-handling project, `hooks/pretool_guard.py` + `hooks/pretool_guard.selftest.sh`
   (copied from `templates/`; the guard files ARE meant to land in the repo, unlike the rest of the kit).
 - This skill cannot install the machine-wide managed floor (it is root-owned by design) —

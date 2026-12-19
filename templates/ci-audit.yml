@@ -7,11 +7,13 @@
 # the client-side pre-commit hook (which does NOT run in CI). A client-side hook is
 # skippable; a required CI check is not.
 #
-# GATING: this job fails the build on the audit's RESULT: FAIL only — the must-pass
-# floor ("fix all ✗"). WARNs are surfaced in the log but stay green, so a lean
-# adoption isn't red on day one over an advisory (no eval.sh yet, SCA scanner not
-# installed, …). To gate STRICTLY (any WARN fails too), replace the run step's body
-# with a single `bash scripts/audit.sh` — the audit already exits nonzero on WARN.
+# GATING: one result, the same locally and here. scripts/audit.sh exits 1 on any FAIL and 0
+# otherwise; WARNs are printed and stay green, so a lean adoption isn't red on day one over an
+# advisory. This job fails on a nonzero exit, and also if the audit never reached its RESULT
+# line (crashed or was cut short) — an audit that did not finish is not a pass.
+#
+# COST: superseded runs on a pull request are cancelled, and the job has a time limit, so a hung
+# or repeated run cannot quietly use up CI minutes.
 #
 # HARDENING (kickoff §1.3b): least-privilege token (contents: read) + an action
 # pinned to a full commit SHA, not a moving tag. Re-pin when you bump the action;
@@ -27,25 +29,30 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: audit-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   audit:
     name: code-health audit
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
 
-      - name: Run scripts/audit.sh (gates on FAIL; WARNs surfaced, not fatal)
+      - name: Run scripts/audit.sh (fails on FAIL; WARNs are shown and do not fail)
         shell: bash
         run: |
           set -uo pipefail
-          out=$(bash scripts/audit.sh 2>&1) || true
+          out=$(bash scripts/audit.sh 2>&1); rc=$?
           printf '%s\n' "$out"
           if ! printf '%s' "$out" | grep -q 'RESULT:'; then
             echo "::error::audit did not finish (no RESULT line) — treating as failure"
             exit 1
           fi
-          if printf '%s' "$out" | grep -q 'RESULT: FAIL'; then
-            echo "::error::audit reported RESULT: FAIL — fix the ✗ items above"
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::audit failed (exit $rc) — fix the ✗ items above"
             exit 1
           fi
-          echo "audit passed (no FAIL; review any ⚠ WARN above)"
+          echo "audit passed (exit 0; review any ⚠ WARN above)"

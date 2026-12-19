@@ -7,7 +7,9 @@
       "Bash(git add *)", "Bash(git commit *)", "Bash(git status*)", "Bash(git diff*)", "Bash(git log *)", "Bash(git branch*)"
     ],
     "ask": [
-      "Bash(git push *)", "Bash(gh pr merge *)"
+      "Bash(git push *)", "Bash(gh pr merge *)",
+      "Bash(gh api *merge*)", "Bash(gh api *-X *)", "Bash(gh api *--method*)",
+      "Bash(gh api *-f *)", "Bash(gh api *-F *)", "Bash(gh api *--field*)", "Bash(gh api *--raw-field*)", "Bash(gh api *--input*)"
     ],
     "deny": [
       "Read(./.env)", "Read(./.env.*)", "Read(./secrets/**)",
@@ -28,14 +30,5 @@
       "denyWrite": [".env", ".env.*", "**/.env", "**/.env.*", "secrets/**", "**/secrets/**"]
     },
     "network": { "allowedDomains": [] }
-  },
-  "hooks": {
-    "Stop": [
-      { "matcher": "*", "hooks": [
-        { "type": "command",
-          "command": "if git rev-parse --git-dir >/dev/null 2>&1 && [ -n \"$(git status --porcelain)\" ]; then git add -u && { git commit -m \"WIP: auto-saved (review/reword)\" >/dev/null 2>&1 || { echo \"Auto-commit blocked (a hook rejected it - likely a staged secret); nothing committed, changes still staged. Resolve, then commit.\" >&2; exit 1; }; }; fi",
-          "statusMessage": "Auto-saving uncommitted changes..." }
-      ] }
-    ]
   }
 }

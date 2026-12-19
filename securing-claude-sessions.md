@@ -157,7 +157,11 @@ In our repo's `.claude/settings.json` we use:
 - **`ask`** for the actions that reach outside or touch customers: `git push`,
   `gh pr create/merge`, `gh api`, **`publish_intercom.py`**, and the Intercom MCP tools. *(Local, reversible
   steps like `git add`/`git commit` are **not** gated — only the ones that actually leave the machine or reach
-  customers. This matches the kit's per-repo template, which puts `git add`/`git commit` in `allow`.)*
+  customers. This matches the kit's per-repo template, which puts `git add`/`git commit` in `allow`
+  and asks before `git push`, `gh pr merge` and any `gh api` call that writes.)* **A prompt is a
+  pause, not a control:** the same merge is reachable through other interfaces, and only a rule on
+  the GitHub side (branch protection or a ruleset, with the agent on a non-admin identity)
+  actually prevents a merge.
 
 Notice what's **not** here: the hard `deny` list. We moved that **up to the managed file
 (Level D)** on purpose — a deny rule is only a guarantee if the agent can't edit the file it
@@ -173,7 +177,9 @@ that fail-closed promise covers only failures the script catches. The hook **pro
 open — only exit code 2 blocks; a crash (exit 1), a missing interpreter (exit 127), or the hook
 simply not firing in some context all mean the call **proceeds silently**. A guard you've never
 watched fire in a given context — the main loop, a subagent — is unverified there; that's what
-the canary rules below are for.)* Three things it does that the other
+the canary rules below are for. Wire the hook entry with `"onFailure": "block"` — Claude Code
+2.1.295 or later; see [`templates/README.md`](templates/README.md) — so a hook that crashes or
+times out blocks the action instead of letting it through.)* Three things it does that the other
 levels can't:
 - Blocks a **native `Read`/`Edit`/`Write` of a secret path** (`.env`, `~/.ssh`, `*.pem`, …).
   This matters because the sandbox (Level C) only governs *shell* commands — it doesn't see the

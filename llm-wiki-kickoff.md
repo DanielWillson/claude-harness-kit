@@ -8,7 +8,7 @@
 >
 > *Part of the **Harness Kit*** — with the project-kickoff guide
 > (`claude-project-kickoff.md`), the audit base (`claude-audit-base.sh`), and your
-> per-project styleguide + PRD.
+> per-project style guide (the project's own, if it has one) + PRD.
 
 ---
 
@@ -203,7 +203,7 @@ and the wiki reinforce each other. Bake hygiene into the same three places:
 - **Audit:** a hard gate that *fails* if any secret file is tracked + warns on an
   oversize uncommitted tree. (Gitignore the secrets first; a commit step should
   abort if a secret is staged.)
-- **Unattended pass:** a **scoped** auto-commit — stage the wiki's **markdown only**,
+- **Unattended pass:** a **scoped**, explicit commit — stage the wiki's **markdown only**,
   never `git add -A` *or even a bare `git add wiki/`*, so the daily job can't sweep up
   unrelated, secret, or stray work. Once `wiki/` holds the maintenance script (§4), a bare
   `git add wiki/` would also stage its build artifacts (`wiki/__pycache__/*.pyc`) — and
@@ -212,8 +212,8 @@ and the wiki reinforce each other. Bake hygiene into the same three places:
   ':(glob)wiki/**/*.md'` — then commit **explicitly**. (Bonus: the glob also catches the
   **new** `.md` pages a pass routinely creates — stubs, seeded incidents — which `git add
   -u` would silently skip, since it stages only *modified tracked* files.) Commit the wiki's
-  markdown yourself and leave a clean tree for the kickoff Stop hook — the hook is the
-  fallback, not the committer (kickoff Principle 4).
+  markdown yourself — nothing auto-commits; work left uncommitted at the end of a session is
+  reported, not swept (kickoff Principle 4).
 
 ### 2.8 Be explicit about the safety model
 Decide up front who can change the wiki and what the check is:
@@ -373,6 +373,9 @@ their place:
   in hand (don't make it re-derive what changed). **Also surfaces each flagged page's
   linked-but-unflagged neighbours** (§2.9) — the cross-page consistency net — so a
   shared claim's *other* home gets a look even when its own `code:` didn't change.
+  It records its progress marker **only when nothing was flagged**. When pages were flagged,
+  repair them, then run **`reconcile --mark-done`** to move the marker; an interrupted run
+  therefore lists the same pages again.
 - **`stale`** — pages whose `updated` predates the last *commit* touching their
   `code:`, plus pages with *uncommitted* edits to their `code:`. **Also flags any page with
   an empty `code:` whose `verified:` date exceeds the age threshold** (§2.1a) — the only
@@ -404,11 +407,14 @@ Two triggers:
   unattended (a daily scheduled session, a CI step): `reconcile --diff` → edit
   flagged pages → **judge cross-page consistency** on the linked-neighbour pairs
   reconcile surfaced (§2.9: co-read both against their `code:`, fix any
-  same-claim/opposite-verdict drift) → `lint`/`stale`/`coverage`/`gaps` and fix → a
+  same-claim/opposite-verdict drift) → `lint` (then `stale`/`coverage`/`gaps`) and fix → a
   **rotating completeness spot-check** (read the 1–2 oldest-`updated` pages against their
   `code:`; stub a page for any load-bearing undocumented source; resolve a `gaps`
-  item) → `index` → append a `## [date] reconcile | …` line to `log.md` → a
-  **scoped commit** of the wiki dir (§2.7). The completeness spot-check is the
+  item) → `index` → append a `## [date] reconcile | …` line to `log.md` →
+  **`reconcile --mark-done`** (only now, after the flagged pages are repaired and lint is
+  clean — the marker does not move on its own while pages are flagged) → a
+  **scoped commit** of the wiki dir (§2.7). In short: reconcile, repair the listed pages,
+  lint, `reconcile --mark-done`, commit. The completeness spot-check is the
   cheap, recurring "what's stale/missing/unverified?" critic — schedule it, don't
   rely on doing it once.
 - **On-demand:** a `/wiki` command — "update the wiki for what I just changed" —
@@ -418,8 +424,8 @@ Two triggers:
 **Both triggers above are *this agent's*** — neither fires for a different LLM/tool, a
 human's plain `git commit`, or CI. So treat the **scheduled reconcile as the *primary*
 freshness mechanism** (zero per-commit friction) — but honestly: it's *rule*-portable, not
-free. Something must *run* it (a scheduled session, a CI job), the same runtime-coupling
-that makes auto-commit non-portable (kickoff Principle 4). For a project where someone
+free. Something must *run* it (a scheduled session, a CI job), and that act does not
+travel to another tool — only the rule does (kickoff Principle 4). For a project where someone
 *other* than this agent commits (kickoff Intake Q6), the tool-agnostic enforcement is **the
 audit run in CI** — `bash scripts/audit.sh` WARNs on doc drift and FAILs on a tracked secret
 *no matter who committed* — plus the optional secret pre-commit hook for *local* commits
@@ -437,7 +443,9 @@ Same principle as §2.1 — one doc that happens to live at repo root and addres
 
 **Persist a last-reconcile marker** (a gitignored file holding the last-processed
 commit SHA) so a skipped day doesn't lose a window; fall back gracefully if the SHA
-is unreachable (e.g. after a rebase).
+is unreachable (e.g. after a rebase). The marker moves only when a run flagged nothing, or
+on `reconcile --mark-done` after the flagged pages have been re-read and fixed — so an
+interrupted pass is repeated, not lost.
 
 **Wire each new subcommand in all four spots or it drifts:** the dispatch, the
 usage/docstring, the SCHEMA maintenance table, and the command/audit prose.
@@ -698,7 +706,7 @@ because the artifact appears at two stages. Safeguarded in the audit.
 - [ ] Defined page types + lean frontmatter (incl. the `code:` reconcile field) + the GAP/UNVERIFIED/CONFLICT markers
 - [ ] For no-`code:` pages: a `verified:` date + a `stale` age-check (§2.1a); a `tensions.md` register for contradictions the agent can't adjudicate (§2.10)
 - [ ] Scaffolded `wiki/` + `SCHEMA.md` + `index.md` + `log.md` (parseable `## [date] op` headers) + maintenance script seeded from `claude-wiki-base.py` (→ `wiki/wiki.py`; `.last-reconcile` gitignored)
-- [ ] Maintenance script: lint, index, reconcile (committed **+ `git diff HEAD` uncommitted**, `--diff`), stale, coverage, gaps, metrics
+- [ ] Maintenance script: lint, index, reconcile (committed **+ `git diff HEAD` uncommitted**, `--diff`; `--mark-done` after the flagged pages are repaired), stale, coverage, gaps, metrics
 - [ ] Added the read mandate to the contract; kept invariants there, moved depth to the wiki, migrated project knowledge out of machine-local memory
 - [ ] Migrated by *moving* (not rewriting); fixed every old-path reference across **all** file types; re-grepped to zero
 - [ ] Decomposed by the `code:`-test (conservative); densified inline `[[wikilinks]]`

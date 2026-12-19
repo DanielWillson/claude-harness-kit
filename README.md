@@ -91,7 +91,7 @@ Borrowing Böckeler's vocabulary again, the durable harness is built from two ki
 aimed at the same goal: making the agent's output trustworthy.
 
 - **Directives** point the agent in the right direction *before* it starts working. These are
-  things like the always-on instruction file, the product spec, the design style guide, and the
+  things like the always-on instruction file, the product spec, the project's own design style guide (if it has one), and the
   short list of rules the project must never break. Good directives mean a better first draft.
 - **Verifiers** check the agent's work *after* it acts, so mistakes get caught and corrected.
   These are things like the automated health-check script, the test suite, a second agent
@@ -106,12 +106,17 @@ same kind of mistake, the fix isn't to nag the agent — it's to *strengthen a d
 mistake can't happen again. That includes the case where nothing was strictly *broken*: when
 the agent's choice was reasonable given what it could see and you still had to correct it, the
 missing strand is an assumption you never wrote down — fix the map (the instruction file, the
-spec, the skill), not just the output, or the same gap reappears next session. A bug becomes a permanent check in the health script. A nasty
-surprise becomes a one-line warning in the instruction file. A dead end becomes a written-up
-"we tried this, here's why it failed" page in the wiki. Even a *run* that went wrong or ran up a
-surprise bill — no code bug at all — gets post-mortemed into a new check. Every mistake leaves
-behind something that stops it from coming back. That safety net only ever grows — you add a strand per fix and
-never cut one — and it is the single most valuable thing the kit installs.
+spec, the skill), not just the output, or the same gap reappears next session. A bug is fixed
+at its cause, and the fix is tested by the outcome a user would see. Where a check would
+actually catch the mistake coming back, it goes in the health script. A nasty
+surprise can become a one-line warning in the instruction file. A dead end becomes a written-up
+"we tried this, here's why it failed" page in the wiki. A *run* that went wrong or ran up a
+surprise bill — no code bug at all — gets a post-mortem too.
+
+The safety net is kept honest, not just grown. **Every check records the reason it exists.** A
+check is retired when rerunning the original failure without it shows the failure does not
+return, or when something stronger replaces it. The one exception: instructions for stopping a
+job, revoking access and restoring data are never retired for lack of use.
 
 It is also why the kit insists that its documents **check themselves against the actual code**,
 rather than being trusted on faith. A directive or a knowledge page that has quietly gone out of
@@ -169,7 +174,10 @@ Each file is labeled with what it does, and why it earns a place.
   the kind of thing nothing else records. (The idea comes from Andrej Karpathy; see the sources
   at the end.)
 - **`claude-audit-base.sh`** — a starter **health-check script**. It gets copied into the
-  project and grown over time, gaining a new check every time a bug is fixed. It is the
+  project and grown over time, gaining a check where one would catch a real mistake coming back
+(each check records why it exists, so it can be retired later). It exits 0 when nothing failed
+(warnings are printed but do not fail the run) and 1 on any failure, and it reports a found
+secret by file, line and rule only, never the secret's text. It is the
   project's fastest, most reliable verifier: an ordinary script, no AI involved, that runs
   anywhere.
 - **`claude-eval-base.sh`** — a starter **behavioral-eval runner**, copied into the project as
@@ -188,21 +196,9 @@ Each file is labeled with what it does, and why it earns a place.
   so it ships as runnable, selftested code rather than as a spec the kickoff session must
   reimplement. (Its FAIL paths are proven by `claude-wiki-base.selftest.sh`, run in the
   kit's own CI.)
-- **`scripts/harness-metrics.sh`** — a starter **harness ROI scorecard**, copied into the project
-  as `scripts/harness-metrics.sh`. It prints a handful of cheap numbers — the `CLAUDE.md` line
-  count, the audit's check count — and appends them to a trend log, so a project can *prove* its
-  safety net is paying off rather than assume it: the gauge on the project's own engine, glanced at on
-  a slow cadence. It computes only what's free and stubs the rest as explicit human notes.
-- **`scripts/kit-conformance.sh`** — the **adoption verifier**, seeded into the project alongside
-  the audit. Where the audit asks "is the *code* healthy?", this asks "is the *harness* actually
-  installed?" — a roster check over everything kickoff should have produced (the contract, the
-  settings floor, a valid audit, the evals, the wiki), run once after setup and periodically
-  after. It FAILs only what no correct adoption could omit and WARNs what a lean project may
-  legitimately skip, so a small project passes clean-with-warnings.
 - **`HARNESS_LOG.md`** — a fill-in **harness change log**, seeded at the project root (the name is
-  fixed so tooling can find it). The qualitative companion to the scorecard: where a human records
-  *what changed in the harness and why*, one append-only entry per change. The numbers say *that*
-  something moved; this says *why*. (The script never writes it.)
+  fixed so tooling can find it): where a human records
+  *what changed in the harness and why*, one append-only entry per change.
 - **`HARNESS_MANIFEST.md`** — a tier-optional **harness manifest**: a small table of the harness's
   own parts, each tagged with what it assumes, when it was last verified, and the event (a model or
   tool upgrade) that makes it stale — so *which bets are due for a re-check* is something you read,
@@ -222,9 +218,6 @@ Each file is labeled with what it does, and why it earns a place.
   door. It explains what the project is and how to run it, in plain language, for a reader who
   may not be an engineer. (Deliberately separate from the agent's instruction file: people read
   this one, the agent reads that one.)
-- **`styleguide.html`** — an *example* design style guide, for a project with a user interface
-  (swap in a real one). It defines the project's colors, spacing, and fonts in one place, so the
-  look stays consistent across screens.
 - **`templates/`** — copy-paste **settings files**, in three layers: a machine-wide locked floor
   only an administrator can change, a per-project file that travels with the code, and a
   per-machine file for local preferences. `templates/README.md` explains the three layers. (This
@@ -276,7 +269,7 @@ Two ways to hand the kit to a fresh session:
 
 Either way: at the start of a new project, Claude runs the setup, takes the
 principles on board, and produces the project's lasting files: the instruction file, the
-settings, the health-check script, the behavioral-eval suite, the harness scorecard, the wiki, the README, and the
+settings, the health-check script, the behavioral-eval suite, the harness change log, the wiki, the README, and the
 filled-in spec. *Those* live
 in the project's code. The kit itself does not. After setup, the kit drops away — day-to-day
 work reads the project's own slim instruction file and wiki, never the kit again.
@@ -314,8 +307,9 @@ plans.
   anything can read or run them: the instruction file (any AI, any tool, or any person can read
   it) and the health-check script (which runs on its own, or as part of an automated pipeline —
   the machinery that runs checks on every change without anyone starting it by hand).
-  The Claude-specific conveniences — like an automatic save at the end of each session — are a
-  nice-to-have layer on top. When more than one thing changes the project (another AI tool, a
+  The Claude-specific conveniences are a
+  nice-to-have layer on top. (Nothing saves or commits automatically: the agent commits its own
+  work in small steps and reports anything left uncommitted.) When more than one thing changes the project (another AI tool, a
   human teammate, an automated pipeline), a couple of tool-neutral safety nets carry the
   guarantees instead.
 - **Used once, then gone.** The kit is scaffolding; only what it produces sticks around. (The
@@ -355,7 +349,7 @@ lives:
   structured agent output.)
 - **Appreciating — worth more as the model improves.** Delegation structure (a stronger
   orchestrator makes tiering and fan-out more valuable, not less), the safety net itself
-  (every mistake becomes a permanent check), and a suite of **behavioral evals** — saved tests
+  (checks that stop a known mistake coming back, each recording why it exists), and a suite of **behavioral evals** — saved tests
   for the agent's *judgment*, run at every model upgrade to prove the change helped rather than
   quietly regressed. *Eval-driven development is to agents what test-driven development was to
   code.* A more capable model converts all of these into more leverage per unit of setup.
@@ -499,5 +493,5 @@ live on the date above:
   *Vibe engineering* ([simonwillison.net](https://simonwillison.net/2025/Oct/7/vibe-engineering/),
   a term he has since shifted to "agentic engineering").
 
-> The style guide and spec are swapped out per project; the guides and templates are the
-> reusable core.
+> The spec (and a project's own style guide, if it has one — the kit does not ship one) is
+> per project; the guides and templates are the reusable core.

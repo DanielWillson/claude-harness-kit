@@ -24,6 +24,13 @@ you removed the bug but kept the vulnerability to it. A fixed bug should leave t
 artifacts behind: a one-line guardrail where the agent always looks, a mechanical check
 that fails if it recurs, and a written record of what was tried and why it failed.
 
+*Correction (2026-12): the kit no longer treats this as "a guard per bug, never removed."
+The requirement is to fix the cause and test the user-visible outcome. A check is added only
+where it would catch the failure returning, and every check records the reason it exists. A
+check is retired when rerunning the original failure without it shows the failure does not
+return, or when something stronger replaces it. Instructions for stopping a job, revoking
+access and restoring data are never retired for lack of use.*
+
 Independent convergence is the strongest evidence available in a young field. When four
 serious operators derive the same structure from different starting points, that structure
 is probably load-bearing, not fashion.

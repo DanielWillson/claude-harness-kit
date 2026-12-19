@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Self-test for claude-audit-base.sh. It builds a throwaway project and checks three outcomes:
+#   1. A secret the audit finds is never printed (a found secret must not reach a transcript or CI log).
+#   2. A rule the action-risk table says is gated, but which sits under "allow" or is missing, FAILS.
+#   3. The exit code is the result: 1 on any FAIL, 0 when there are only warnings.
+# Everything here is fake. No network, no real credentials.
+set -uo pipefail
+KIT="$(cd "$(dirname "$0")" && pwd)"
+FX="$(mktemp -d "${TMPDIR:-/tmp}/audit-selftest.XXXXXX")" || exit 1
+trap 'rm -rf "$FX"' EXIT
+PASS=0; FAIL=0
+ok()  { echo "  ✓  $1"; PASS=$((PASS+1)); }
+bad() { echo "  ✗  $1"; FAIL=$((FAIL+1)); }
+
+LABELLED="ZZFAKE1234567890SECRETVALUE"            # found by the labelled-secret check
+UNLABELLED="q8Zk3LmP0xYv7RtB2nWc5HsJ9dFa1GeU"     # found by the high-entropy check
+
+mkdir -p "$FX/scripts" "$FX/src" "$FX/.claude"
+cp "$KIT/claude-audit-base.sh" "$FX/scripts/audit.sh"
+cd "$FX" && git init -q
+printf 'api_key = "%s"\nblob = "%s"\n' "$LABELLED" "$UNLABELLED" > src/app.py
+printf '# Fixture\n\n## Action-risk gates <!-- action-risk -->\n| deploy | `Bash(deploy-prod *)` |\n| mail | `Bash(send-mail *)` |\n| merge | `Bash(gh pr merge *)` |\n\n## Next\n' > CLAUDE.md
+# deploy-prod is under ALLOW (the opposite of a gate); send-mail is missing; gh pr merge is gated.
+printf '{"permissions":{"allow":["Bash(deploy-prod *)"],"ask":["Bash(gh pr merge *)"],"deny":["Read(./.env*)"]}}' > .claude/settings.json
+git add -A && git -c user.email=t@example.invalid -c user.name=selftest commit -qm fixture
+
+out="$(AUDIT_SKIP_SCA=1 bash scripts/audit.sh 2>&1)"; rc=$?
+
+if printf '%s' "$out" | grep -qF -e "$LABELLED" -e "$UNLABELLED"; then bad "a found secret was printed in the audit output"
+else ok "found secrets are reported by location only, never printed"; fi
+printf '%s' "$out" | grep -q 'src/app.py:1' && ok "the labelled secret is located (file and line)" || bad "the labelled secret was not located"
+printf '%s' "$out" | grep -q 'src/app.py:2' && ok "the unlabelled secret is located (file and line)" || bad "the unlabelled secret was not located"
+printf '%s' "$out" | grep -q 'sit under ALLOW.*deploy-prod' && ok "a table rule under allow FAILS" || bad "a table rule under allow was not failed"
+printf '%s' "$out" | grep -q 'NOT wired.*send-mail' && ok "a table rule missing from settings FAILS" || bad "a missing table rule was not failed"
+[ "$rc" -eq 1 ] && ok "exit 1 when something FAILED" || bad "expected exit 1 on FAIL, got $rc"
+
+# Now wire every rule correctly and remove the secrets: only warnings should remain.
+printf '{"permissions":{"ask":["Bash(deploy-prod *)","Bash(send-mail *)","Bash(gh pr merge *)"],"deny":["Read(./.env*)"]}}' > .claude/settings.json
+printf 'x = 1\n' > src/app.py
+out="$(AUDIT_SKIP_SCA=1 bash scripts/audit.sh 2>&1)"; rc=$?
+printf '%s' "$out" | grep -q 'action-risk gates wired' && ok "correctly wired rules pass" || bad "correctly wired rules did not pass"
+printf '%s' "$out" | grep -q 'RESULT: FAIL' && bad "clean fixture still reports FAIL" || ok "no FAIL on the corrected fixture"
+[ "$rc" -eq 0 ] && ok "exit 0 when there are only warnings" || bad "expected exit 0 with warnings only, got $rc"
+
+echo
+echo "audit-base selftest: $PASS passed, $FAIL failed"
+[ "$FAIL" -eq 0 ]

@@ -16,7 +16,7 @@ still open. If it ever ships this reverses — and re-checking it is exactly ite
 
 **So the two real templates (`managed-settings.template.json`, `project.settings.json`) ship comment-free,
 and all their teaching lives in this README.** When you adapt one, keep it valid JSON — put notes here or in
-`CLAUDE.md`, never in the JSON. Both `scripts/audit.sh` and `scripts/kit-conformance.sh` **FAIL** a
+`CLAUDE.md`, never in the JSON. `scripts/audit.sh` **FAILs** a
 `.claude/settings.json` that isn't strict-JSON-loadable, so a stray comment there surfaces loudly. **The one
 deliberate exception: `project.settings.local.json.example` is JSONC** — safe only because the `.example`
 extension keeps it inert. That safety ends at copy time, and **no shipped check covers `settings.local.json`**
@@ -153,9 +153,13 @@ command-splitting evasion still slips (the self-test documents both). To adopt:
 2. Register it in `.claude/settings.json` (comment-free JSON):
    ```json
    "hooks": { "PreToolUse": [ { "matcher": "Bash|Read|Edit|Write|MultiEdit",
-     "hooks": [ { "type": "command",
+     "hooks": [ { "type": "command", "onFailure": "block",
        "command": "python3 \"$CLAUDE_PROJECT_DIR/hooks/pretool_guard.py\"" } ] } ] }
    ```
+   **Keep `"onFailure": "block"`.** Without it a hook that crashes or times out lets the action through
+   (the default is to fail open), so a guard with a bug protects nothing and says nothing. It needs Claude
+   Code 2.1.295 or later. It does not help if the hook never matched or wrongly returned success, so the
+   live canary in step 4 still matters.
 3. Run `bash hooks/pretool_guard.selftest.sh` (24 assertions) and wire it into CI beside your other checks.
 4. **Prove it fires in a live session** — feeding it JSON only tests the script, not that Claude Code invoked
    it: run the `kit-canary-denied --probe` canary in the main loop AND from an Agent-tool subagent (install
@@ -181,8 +185,8 @@ gate that command deterministically (kickoff §1.3c). The kit used to tag the se
    comments are fine there), name the **exact settings rule** in the last column, e.g. `` `Bash(blog-publish *)` ``.
 2. Add that **same rule, verbatim and comment-free**, to `permissions.ask` (or `deny`) in `.claude/settings.json`.
 
-`scripts/audit.sh` (and `scripts/kit-conformance.sh`) join the two **by the rule string** and WARN if the table
-names a rule that isn't wired — proving the *specific* dangerous command is gated, not just described.
+`scripts/audit.sh` joins the two **by the rule string**, reading the parsed `ask` and `deny` lists, and **FAILs**
+if the table names a rule that isn't wired or that sits under `allow` — proving the *specific* dangerous command is gated, not just described.
 
 ## Gating outbound access — MCP and web (comment-free)
 

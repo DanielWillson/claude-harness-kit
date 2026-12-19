@@ -1,6 +1,6 @@
 # <Project> — PRD / Spec
 
-> **Per-project, interchangeable** (like the styleguide) — fill this in per project; it is
+> **Per-project, interchangeable** (like a project's own style guide) — fill this in per project; it is
 > not boilerplate to keep verbatim. Part of the **Harness Kit** (see
 > `claude-project-kickoff.md`). Hand it to a fresh session *with* the kickoff guide.
 >

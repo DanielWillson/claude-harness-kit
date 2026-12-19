@@ -11,15 +11,14 @@
 
 This is a **registry of your harness's own parts**, tracking the one axis nothing else does:
 **what version or assumption each part rests on × when you last verified it × the event that makes
-it stale.** Keep it from drifting into a duplicate of the two siblings it sits beside:
+it stale.** Keep it from drifting into a duplicate of the sibling it sits beside:
 
-- **`scripts/kit-conformance.sh` checks _presence_** — *is each part installed?* (a roster).
 - **`HARNESS_LOG.md` records _change_** — *what changed in the harness, and why?* (append-only history).
 - **This manifest tracks _assumptions + freshness_** — *what does each part bet on, and is that bet
   still fresh?* (mutable current state).
 
-If you find yourself copying a presence checklist or a change history in here, stop — that belongs in
-one of the other two. (The "two verifiers must not disagree" rule: don't let the three become rosters
+If you find yourself copying a change history in here, stop — that belongs in
+the log. (The "two verifiers must not disagree" rule: don't let the two become records
 that contradict each other.)
 
 ## Why it exists

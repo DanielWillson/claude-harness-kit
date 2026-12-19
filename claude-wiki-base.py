@@ -305,7 +305,8 @@ def cmd_index(_args):
 # ── reconcile ────────────────────────────────────────────────────────────────
 def cmd_reconcile(args):
     show_diff = "--diff" in args
-    args = [a for a in args if a != "--diff"]
+    mark_done = "--mark-done" in args
+    args = [a for a in args if a not in ("--diff", "--mark-done")]
     corpus, slugs, errors = load_corpus()
     for e in errors:
         print(ERRSIGN + e)
@@ -364,12 +365,18 @@ def cmd_reconcile(args):
             print("      also re-read for consistency (linked neighbours, §2.9): "
                   + ", ".join(f"[[{n}]]" for n in sorted(neigh)))
 
+    # Progress is recorded only once the work is done. If pages were flagged, the marker stays
+    # where it was, so a run that is interrupted before the pages are repaired lists them again
+    # next time. After re-reading and fixing them, run `reconcile --mark-done` to record this point.
     head = git("rev-parse", "HEAD")
-    if head:
+    if head and (not hits or mark_done):
         with open(marker, "w", encoding="utf-8") as fh:
             fh.write(head.strip() + "\n")
         print(f"\n{DOT}marker updated → {head.strip()[:12]} "
               f"(keep {MARKER_FILE} gitignored)")
+    elif hits:
+        print(f"\n{DOT}marker NOT moved: {len(hits)} page(s) still to re-read. "
+              "When they are fixed, run: reconcile --mark-done")
     print(f"reconcile: {len(hits)} page(s) flagged from {len(changed)} changed file(s)")
     return 0
 

@@ -7,18 +7,28 @@
 > an **existing** project instead? Drive from `claude-project-adoption.md`, which
 > re-sequences this guide for a live codebase.)*
 >
-> **How to use it (Claude, read this):** Execute Part 1 (setup) immediately,
-> adapting the stack-specific bits to whatever stack the user names. Internalize
-> Part 2 (principles) and apply them to all work that follows. Confirm setup is
-> done, then ask for the spec.
+> **How to use it (Claude, read this):** Follow the **Order of work** below. Execute
+> Part 1 (setup) in that order, adapting the stack-specific bits to whatever stack the
+> user names. Internalize Part 2 (principles) and apply them to all work that follows.
+>
+> **Order of work (this overrides the section order of Part 1).**
+> 1. **Safety setup first:** the machine floor (Part 0) and this repo's settings floor (§1.1–§1.4).
+> 2. **Then one real loop, before anything else.** Ask what the product's core job is. The first
+>    project session makes **one real user action work end to end on its intended target** — the
+>    real device or the real service, with realistic data — and **records what it ran on** (device
+>    or service, OS/version, data used) in `CLAUDE.md` or the commit body. A simulator, a mock or an
+>    in-process test client does not count as the intended target.
+> 3. **Only after that loop works:** the rest of `CLAUDE.md` (§1.5), the wiki (§1.5b), the audit
+>    (§1.6), the evals (§1.6b), the report (§1.7) and any parallel work (Part 3).
+> 4. **No shared abstractions and no parallel feature work start until that first loop works.**
 >
 > **Context discipline (this guide is ~32K tokens — don't hold it all):** drive execution
 > from the **Quick Checklist** near the end. Read Part 0's header, §1.0–§1.0a, and the
 > checklist first; then pull each section in **only as its checklist item comes up** — most
 > of this file is rationale you need once, not context you need resident. Skip the
 > content/editorial appendix unless the project is one; defer **Part 3** until a run
-> actually fans out. And don't self-report completion at the end — the roster check is
-> `scripts/kit-conformance.sh` (§1.6c); run it and show the result. (This is the kit's own
+> actually fans out. And don't self-report completion at the end — show the evidence: the
+> `bash scripts/audit.sh` RESULT line and the §1.4 bite-test results. (This is the kit's own
 > context-is-a-budget doctrine applied to the kit.)
 >
 > **⚠️ Stack-agnostic — every concrete tool below is an EXAMPLE, not an assumption.**
@@ -34,11 +44,11 @@
 > bring to every new project: this **project-kickoff guide** (setup ritual +
 > principles), **`claude-audit-base.sh`** (the code-health audit you seed in §1.6),
 > **`claude-eval-base.sh`** + **`evals-template/`** (the behavioral-eval suite you seed in §1.6b),
-> **`scripts/harness-metrics.sh`** + **`HARNESS_LOG.md`** (the harness ROI scorecard + change log
+> **`HARNESS_LOG.md`** (the harness change log
 > you seed in §1.6a), **`llm-wiki-kickoff.md`** (how to stand up the project's self-maintaining,
 > reconciled-against-code knowledge wiki, §1.5b), **`prd-template.md`** (a fill-in PRD/spec
 > skeleton), and **`readme-template.md`** (a fill-in **human-facing README** stub, §1.5c),
-> plus your own per-project **styleguide** and filled-in **PRD/spec**. Together the Kickoff
+> plus the project's own style guide (if it has one — the kit does not ship one) and filled-in **PRD/spec**. Together the Kickoff
 > Kit covers setup, principles, durable knowledge, health, design, requirements, and the
 > human front door — hand the relevant pieces over up front. For **machine hardening** it also ships
 > **`templates/`** (the managed + per-repo + local settings templates) and **`CHEATSHEET.md`** (the verified
@@ -48,7 +58,7 @@
 > **Read order (the kit is driven *from this file* — don't read them cover-to-cover):**
 > this guide first; for a Standard+ project read `llm-wiki-kickoff.md` before scaffolding
 > the wiki (§1.5b); seed `claude-audit-base.sh` at §1.6 and `claude-eval-base.sh` + `evals-template/`
-> at §1.6b; pull tokens from the **styleguide**
+> at §1.6b; pull tokens from the project's own style guide, if it has one,
 > at §1.5a; create the human-facing README from `readme-template.md` at §1.5c; read the
 > filled-in **PRD** when you ask for the spec (§1.7). Each step below points to the companion
 > it needs, when it needs it.
@@ -234,8 +244,8 @@ share") belongs in `CLAUDE.md`.
   (`dist/`, `build/`), virtual envs (`.venv/`), environment/secret files
   (`.env`, `*.local`), editor/OS cruft (`.DS_Store`, `.idea/`, `.vscode/`),
   test/coverage caches, and any data/secret directories.
-- **Cover the auto-commit blast radius specifically.** The Stop hook (§1.3) can
-  sweep any *tracked* change into a fallback commit, and `.gitignore` only protects
+- **Cover the secret and bulk-data paths specifically.** A broad `git add` sweeps in
+  any unignored file, and `.gitignore` only protects
   paths you *named* — so name the ones holding secrets or bulk data: a local data
   store and *all* its sidecars (e.g. SQLite's `-wal`/`-shm`/`-journal`, which don't
   share the `.db` suffix), backup directories, and any `*.bak` / dump / snapshot.
@@ -259,87 +269,49 @@ commands** (Q4). Put the sensitive paths in `denyWrite` and the daily commands i
 project's sensitive paths, and an incomplete allowlist makes the agent prompt on every
 routine operation, defeating the purpose.
 
-```json
-{
-  "$schema": "https://json.schemastore.org/claude-code-settings.json",
-  "sandbox": {
-    "enabled": true,
-    "autoAllowBashIfSandboxed": true,
-    "allowUnsandboxedCommands": false,
-    "failIfUnavailable": true,
-    "filesystem": {
-      "denyWrite": [
-        ".env", ".env.*", "**/.env", "**/.env.*",
-        "secrets/**", "**/secrets/**"
-        // ADD THIS PROJECT'S SENSITIVE PATHS HERE before first build run
-      ]
-    }
-  },
-  "permissions": {
-    "allow": [
-      "Bash(npm run *)", "Bash(npm install*)", "Bash(npx *)",
-      "Bash(uv *)", "Bash(pip install*)", "Bash(pytest*)", "Bash(ruff *)",
-      "Bash(git add *)", "Bash(git commit *)", "Bash(git status*)",
-      "Bash(git diff*)", "Bash(git log *)", "Bash(git branch*)"
-      // ADD THIS PROJECT'S DAILY COMMANDS HERE
-    ],
-    "ask": [
-      // prompts even in auto mode (evaluated before allow); push is a gate, not a wall
-      "Bash(git push *)",
-      "Bash(gh pr merge *)"
-    ],
-    "deny": [
-      // --- the real floor: secret READS, not just writes (a read can't be un-leaked) ---
-      "Read(./.env)", "Read(./.env.*)", "Read(./secrets/**)",
-      "Read(~/.ssh/**)", "Read(~/.aws/**)", "Read(~/.npmrc)",
-      "Read(**/*.pem)", "Read(**/id_rsa)", "Read(**/*.token)",
-      // native Edit/Write sidestep the Bash-only denyWrite — close that hole here
-      "Write(./.env)", "Write(./.env.*)", "Write(./secrets/**)",
-      "Edit(./.env)", "Edit(./.env.*)", "Edit(./secrets/**)",
-      // the agent must never weaken its own guards
-      "Edit(.claude/settings.json)", "Write(.claude/settings.json)",
-      "Edit(hooks/**)", "Write(hooks/**)",
-      // dangerous Bash the classifier won't reliably catch
-      "Bash(sudo *)", "Bash(* | sh)", "Bash(* | bash)",
-      "Bash(rm -rf *)",
-      "Bash(git reset *)",
-      "Bash(git clean *)",
-      "Bash(chmod *)",
-      "Bash(curl *)",
-      "Bash(wget *)",
-      // credential-PRINT denies — commands whose OUTPUT is a live credential; deny the whole
-      // family (bare + hyphenated + sibling subcommands), never one exact string (2026-07-08:
-      // a full live credential was printed through exact-string gaps in a shorter list)
-      "Bash(gh auth token*)", "Bash(gh auth git-credential*)",
-      "Bash(git credential*)", "Bash(git-credential*)",
-      "Bash(security find-generic-password*)", "Bash(security find-internet-password*)",
-      // the canary — a deny rule you can safely test-fire (templates/README steps 6-7)
-      "Bash(kit-canary-denied*)"
-    ]
-  },
-  "hooks": {
-    "Stop": [
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "if git rev-parse --git-dir >/dev/null 2>&1 && [ -n \"$(git status --porcelain)\" ]; then git add -u && { git commit -m \"WIP: auto-saved (review/reword)\" >/dev/null 2>&1 || { echo \"Auto-commit blocked (a hook rejected it - likely a staged secret); nothing committed, changes still staged. Resolve, then commit.\" >&2; exit 1; }; }; fi",
-            "statusMessage": "Auto-saving uncommitted changes..."
-          }
-        ]
-      }
-    ]
-  }
-}
-```
+The canonical file is **[`templates/project.settings.json`](templates/project.settings.json)**:
+copy it to `.claude/settings.json` and adapt it. It is deliberately not reproduced here. A second
+copy drifts from the real one, and an annotated copy needs `//` comments, which make Claude Code
+silently drop the whole settings file (§1.4). The file stays strict JSON; the explanation lives
+here. What it contains and why:
 
-> **This whole block is the per-repo floor — commit it on *every* tier, Lean included.** It is
+- **`permissions.allow`** — the routine commands (package manager, test runner, linter, and local
+  git: add, commit, status, diff, log, branch) so everyday work does not prompt. Replace the
+  example commands with this project's daily commands (Q4).
+- **`permissions.ask`** — `git push`, `gh pr merge`, and any `gh api` call that writes (a method
+  flag, a field flag, an input, or a merge path). These prompt even in auto mode. **A prompt is a
+  pause, not a control:** the same merge is reachable through other interfaces, and only a rule
+  on the GitHub side (branch protection or a ruleset, with the agent on a non-admin identity)
+  actually prevents a merge (§1.3b).
+- **`permissions.deny`** — secret **reads** (`.env*`, `secrets/**`, `~/.ssh`, `~/.aws`, `~/.npmrc`,
+  `*.pem`, `*.token`); the commands whose **output is a live credential** (`gh auth token`,
+  `gh auth git-credential`, `git credential`, `git-credential`, the macOS `security find-*-password`
+  pair — the whole family, never one exact string); native **`Write`/`Edit`** of the same secret
+  paths; the agent's own enforcement files (`.claude/settings.json`, `hooks/**`); the canary
+  `kit-canary-denied` (a deny rule you can safely test-fire, Part 0); and `mcp__*` (remove or
+  narrow that rule only when the project deliberately uses MCP, §1.3a).
+- **`sandbox.filesystem.denyWrite`** — `.env*` and `secrets/**`, at the OS level. Add this
+  project's sensitive paths (Q3) before the first build run.
+- **`sandbox.network.allowedDomains`** — empty. Add this project's hosts.
+- **No `hooks` key.** Nothing in the file commits for you (see the note below).
+- **If you wire a guard hook** (for example the optional `PreToolUse` guard,
+  [`templates/pretool_guard.py`](templates/pretool_guard.py)), give its entry
+  `"onFailure": "block"` (needs Claude Code 2.1.295 or later; wiring shown in
+  [`templates/README.md`](templates/README.md)). A hook that crashes or times out otherwise lets
+  the action through.
+
+**Not in the template, on purpose:** the sandbox switches (`enabled`, `allowUnsandboxedCommands`,
+`failIfUnavailable`) and the broad destructive-Bash denies live in the Part 0 managed floor. If
+you have *not* done Part 0, add `sandbox.enabled: true`, `allowUnsandboxedCommands: false` and
+`failIfUnavailable: true` here (or in `.claude/settings.local.json` to scope the sandbox to this
+one repo), and consider the stricter optional denies explained under "Why these specific denies"
+below.
+
+> **This file is the per-repo floor — commit it on *every* tier, Lean included.** It is
 > cheap (one `.claude/settings.json`) precisely so it is never skipped. **On sandbox placement:** if you
-> installed the **Part 0** managed floor, the OS sandbox is already on machine-wide — the `sandbox` block
-> here is then redundant; drop `enabled`/`allowUnsandboxedCommands`/`failIfUnavailable` and keep only the
-> project's `filesystem.denyWrite` + hosts. The standalone `sandbox.enabled` above is for a per-repo setup
-> when you *haven't* done Part 0 (or set it in `.claude/settings.local.json` to scope the sandbox to this one repo):
+> installed the **Part 0** managed floor, the OS sandbox is already on machine-wide — so the per-repo file
+> carries only the project's `filesystem.denyWrite` + hosts. A standalone `sandbox.enabled` is for a per-repo setup
+> when you *haven't* done Part 0 (see "Not in the template" above):
 > the "don't let the agent do something dumb or dangerous even in a throwaway" guards cost
 > nothing and apply regardless of how sensitive the project is. Assume **auto mode** is the
 > default posture (`defaultMode: "auto"` lives per-machine — see the precedence note below);
@@ -370,33 +342,28 @@ routine operation, defeating the purpose.
 > boundaries; the hard guarantee is server-side, §1.3b.)*
 
 **Adapt the allowlist to the stack** (add the test runner, package manager,
-linter, formatter the project actually uses). Keep the denies. *(This per-repo example is intentionally
-**stricter** than the generic **Part 0** managed floor, which omits `curl`/`wget` and broad `rm`/`git reset`/`git
-clean` denies as sieves better left to the sandbox — the per-repo layer may be stricter than the machine floor and
-doubles as a fallback if you skip Part 0. Relax any of these per project.)* **Which layer governs in
+linter, formatter the project actually uses). Keep the denies. *(The per-repo layer may be
+**stricter** than the generic **Part 0** managed floor — which omits `curl`/`wget` and broad `rm`/`git reset`/`git
+clean` denies as sieves better left to the sandbox — and
+doubles as a fallback if you skip Part 0. Add or relax the optional ones per project.)* **Which layer governs in
 which mode (don't oversell the allowlist):** the `permissions.allow` wildcard list governs
 in **default / acceptEdits**; in **auto mode the *classifier* governs and DROPS the broad
 wildcard / package-manager-run / Agent allows** (`Bash(npm run *)`, `Bash(uv *)`,
 `Bash(pip install*)`) as too sweeping — so the allowlist is *not* the auto-mode fatigue
 cure. But don't overcorrect: the classifier still auto-allows routine installs and
 in-workdir operations, so auto mode won't prompt on everything. The `deny` and `ask` rules,
-by contrast, bind in **every** mode except bypassPermissions. **Note on the
-Stop hook (it's a safety *net*, not the committer).** It does two honest things:
-it labels its fallback commit `WIP: auto-saved (review/reword)` — *not* a real "why"
-message, which Principle 4 reserves for the deliberate commits the LLM makes *during*
-the session — and on a **blocked** commit it surfaces the failure and exits non-zero
-instead of silently swallowing it (the old `… || true` reported success even when
-nothing committed — a real footgun the moment any blocking hook exists, §1.3b). It
-stages with `git add -u` (tracked files only, never `git add -A`), which keeps
-*untracked* secrets out of the fallback — but `git add -u` still sweeps **unrelated
-in-flight tracked edits** into one commit, so the net is only clean if (a) the LLM
-commits in small logical units as it works (Principle 4) and (b) concurrent sessions
-use separate worktrees (Part 3), never one shared tree. New files still belong in
-explicit hand-commits.
+by contrast, bind in **every** mode except bypassPermissions. 
+
+**Nothing auto-commits.** The kit no longer ships a session-end hook that commits for you.
+The agent commits its own work in small logical commits with real messages (Principle 4),
+staging **explicit paths**, never a blanket `git add -u` / `git add -A`. Work that is still
+uncommitted at the end of a session is **reported** to the user (what, and why it was left),
+not swept into a commit. Concurrent sessions use separate worktrees (Part 3), never one
+shared tree.
 
 **Complementary rule (holds regardless of staging strategy):** never write
 backups, dumps, DB copies, or temp artifacts *inside the repo tree* — use
-`$TMPDIR`. `git add -u` keeps *new* stray files out of the fallback commit, but the
+`$TMPDIR`. Staging explicit paths keeps stray files out of a commit, but the
 deeper habit is to keep sensitive artifacts out of the working tree entirely, since
 `.gitignore` only protects paths named in advance. (Hard-won: a pre-scrub copy of
 `.git` left in-tree was re-swept by a later commit and undid a history purge.)
@@ -405,10 +372,14 @@ deeper habit is to keep sensitive artifacts out of the working tree entirely, si
 bypassPermissions, so they stack *under* Auto mode's classifier — they don't
 replace each other; deny-first — a deny in any scope wins, and `ask` is evaluated before
 `allow`):
-- `git push`, `gh pr merge` — in the **`ask`** tier, not `deny`: push/merge is the
+- `git push`, `gh pr merge`, and any `gh api` call that writes (a method flag, a field
+  flag, an input, or a merge path) — in the **`ask`** tier, not `deny`: push/merge is the
   outward-facing gate (Principle 4), and `ask` prompts for one confirmation *even in auto
   mode* rather than walling it off — a hard deny would mean you can never push through Claude
-  at all. Nothing leaves the machine without that explicit OK.
+  at all. **A prompt is a pause, not a control.** The same merge is reachable through other
+  interfaces (another CLI form, a script, an MCP tool, the web UI), so the `ask` rule does not
+  prevent a merge. Only a rule on the GitHub side — branch protection or a ruleset, with the
+  agent on a non-admin identity — actually prevents one (§1.3b).
 - secret **reads** (`Read(./.env*)`, `Read(./secrets/**)`, `~/.ssh`/`~/.aws`/`~/.npmrc`,
   `*.pem`/`id_rsa`/`*.token`) and native secret **writes/edits** (`Write`/`Edit` of
   `.env*`/`secrets/**`) — see the "real floor" note above: the network can't un-leak a read,
@@ -417,6 +388,9 @@ replace each other; deny-first — a deny in any scope wins, and `ask` is evalua
   guards that constrain it. *(`CLAUDE.md` is deliberately **not** here: the kit's write-back
   loop has the agent editing it nearly every session — gating it would re-add the approval
   fatigue auto mode sheds.)*
+- *The next four bullets are **optional stricter denies, not in the template** — the Part 0
+  managed floor and the sandbox cover this ground; add them per project if you want the
+  per-repo layer stricter, or if you skipped Part 0.*
 - `sudo` — never run a privileged command unattended; an interactive password prompt also
   hangs an unattended run. Interpreter pipes `* | sh` / `* | bash` — the classic
   curl-pipe-to-shell pattern, which the classifier won't reliably catch and which turns any
@@ -449,7 +423,7 @@ replace each other; deny-first — a deny in any scope wins, and `ask` is evalua
 - The user must **activate** the mode in their session (`Shift+Tab` cycle, or
   restart). Claude cannot flip its own permission mode mid-session.
 - A brand-new `.claude/` dir may need one `/hooks` open or a restart before the
-  settings watcher picks up the Stop hook.
+  settings watcher picks up any hooks.
 - First network access per domain (e.g. a package registry) will prompt once. For an
   **unattended** run this stalls the night — pre-list expected domains in
   `sandbox.network.allowedDomains` so the approval is never asked, or go fully offline
@@ -581,7 +555,8 @@ regardless of mode. But know what it does **not** cover:
   hard layer — `permissions.deny`, or the floor's `ask` tier (which prompts even in auto
   mode) — never a soft deny and never a sentence in the conversation. This is exactly why
   the floor moves `git push` into `ask` and hard-denies the agent editing its own
-  enforcement files (`.claude/settings.json`, `hooks/**`).
+  enforcement files (`.claude/settings.json`, `hooks/**`). (An `ask` is still a pause, not a
+  control — what actually *prevents* a merge is the GitHub-side rule, §1.3b.)
 - **When prevention fails — keep a runbook (item U).** Everything above is *prevention*; none of
   it is *recovery*. For any project with a live system an agent could damage, seed a short
   **`RUNBOOK.md`** at the repo **root** — the forward, terse procedure you run *the moment* an agent
@@ -622,7 +597,7 @@ no-secret-on-the-machine > repo-committed > chat — which is why non-negotiable
 rules, never just a conversational instruction.)
 
 ### 1.3b Tool-agnostic enforcement — the secret pre-commit hook + audit-in-CI (when a second committer exists)
-The Stop hook, `.claude/settings.json`, and the `/wiki` command are *this agent's*
+`.claude/settings.json`, its hooks, and the `/wiki` command are *this agent's*
 mechanisms — they don't fire for a different LLM/tool, a human's plain `git commit`, or
 CI. If Intake Q6 said anything **other than one agent commits here**, add the two layers
 that ride on the repo itself, not on any one tool. (Skip this whole section for a genuinely
@@ -636,8 +611,9 @@ from getting disabled. Default it **ON at Hardened**, **recommended at Standard+
 as a tracked `hooks/pre-commit`:
 ```sh
 #!/usr/bin/env bash
-# Block a commit that STAGES a likely secret. Hard gate — never bypass with --no-verify.
-hits=$(git diff --cached --name-only \
+# Block a commit that ADDS or CHANGES a likely secret. Hard gate — never bypass with --no-verify.
+# --diff-filter=d (lower-case) leaves deletions out, so `git rm --cached <secret>` can be committed.
+hits=$(git diff --cached --name-only --diff-filter=d \
        | grep -iE '(^|/)(\.env($|\.)|secrets?/|.*\.pem$|.*\.key$|id_rsa|credentials)' || true)
 if [ -n "$hits" ]; then
   echo "BLOCKED: a secret-looking file is staged:" >&2
@@ -646,6 +622,9 @@ if [ -n "$hits" ]; then
   exit 1
 fi
 ```
+The filter excludes deletions on purpose: a commit that only *removes* a secret-named file from
+tracking is the recovery step this guide recommends, and the hook must not block it.
+
 Activation is a **manual, per-clone** step — there is no zero-touch, cross-stack way to
 auto-enable it (don't reach for npm's `prepare`: it's Node-only and would bake a stack
 assumption into a stack-agnostic kit). Document it in the README / `CLAUDE.md` quirks:
@@ -664,19 +643,28 @@ Three things that bite (each from a real run):
   gap without red-flagging a known setup step (§1.6).
 - **Hard, never `--no-verify`'d.** `--no-verify` skips the *entire* hook, so don't fold a
   soft "nag" check into it — escaping the nag would also disarm the secret block. Keep this
-  hook secret-only; the auto-committer surfaces a block (it now does), it does not bypass it.
+  hook secret-only.
 - **It only covers a *local* `git commit`.** It does **not** run in CI, and it's off on any
   clone that hasn't run activation. For CI and the already-committed window, the enforcer is
   the audit (below).
 
 **2. Run the audit in CI.** `bash scripts/audit.sh` already FAILs on a *tracked* secret and
-WARNs on doc drift (§1.6); wiring it into your CI pipeline is the genuinely tool-agnostic
+WARNs on doc drift (§1.6). It exits 0 when nothing FAILED (warnings are printed and do not
+fail the run) and exits 1 on any FAIL; a secret finding reports only the file, line and rule,
+never the matched text, so the CI log does not republish the secret. The kit's workflow,
+[`templates/ci-audit.yml`](templates/ci-audit.yml), fails on that exit code (and still requires
+the RESULT line, so a run that died early does not pass), cancels superseded runs, and has a
+timeout. Wiring it into your CI pipeline is the genuinely tool-agnostic
 enforcer — it runs no matter who committed, and catches a secret that's *already* in history
 (a window the staged-diff hook can't see). The two are complementary, not interchangeable:
 the pre-commit hook guards the *about-to-stage* moment; the audit guards the
 *already-committed* state.
 
-**3. Server-side protection on `main` — the one boundary the agent can't reach.** Everything
+**3. Server-side protection on `main` — the one boundary the agent can't reach.** The `ask`
+rules on `git push` / `gh pr merge` / writing `gh api` calls are pauses, not controls: the same
+merge is reachable through other interfaces. Only a GitHub-side rule (branch protection or a
+ruleset), with the agent on a **non-admin identity** so it cannot switch the rule off, actually
+prevents a merge. Everything
 above (the committed settings, the pre-commit hook, even the audit) is a *mutable input*:
 it travels in the repo, changes on `git pull`, and an agent (or a second committer) can in
 principle rewrite it. The only control that lives **off the machine, where no local agent
@@ -742,8 +730,8 @@ gates nothing until each of its `ask`/`deny` rows exists as a real rule at **Lev
 [`securing-claude-sessions.md`](securing-claude-sessions.md). Routing a high-blast-radius action to
 Level-A prose leaves it **ungated**; route it to Level B ask/deny (or the managed floor) or it is not
 gated at all. (This is why the §1.5 table names each gate's **exact settings rule** in its last
-column: the audit (§1.6) joins the table to `.claude/settings.json` **by that rule string** and
-proves the *specific* command is wired. ⚠ `.claude/settings.json` is **strict JSON — no comments**: a
+column: the audit (§1.6) joins the table to the parsed `ask` and `deny` lists of `.claude/settings.json` **by that rule string** and
+proves the *specific* command is wired — a table rule that is missing from settings, or that sits under `allow`, is a **FAIL**. ⚠ `.claude/settings.json` is **strict JSON — no comments**: a
 single `//` makes Claude Code *silently drop the whole file*, voiding every rule with no error
 (verified CC 2.1.201; §9.1). So the human-readable tag lives in the CLAUDE.md table, **never** in the
 JSON — see [`templates/README.md`](templates/README.md).)
@@ -759,19 +747,21 @@ that **writes to a shared datastore** other systems read — irreversible + outw
 action is `low`/auto and the per-repo floor already covers it, so skip the table entirely. The moment
 the project can **reach outside itself**, it needs both halves: the table in `CLAUDE.md` (§1.5) *and*
 the gates wired in `.claude/settings.json`. The audit (§1.6) checks the second half is actually
-present — a table row naming a rule that isn't wired (comment-free) into `.claude/settings.json` is exactly the failure it catches.
+present — a table row naming a rule that isn't wired (comment-free) into the `ask`/`deny` list of `.claude/settings.json`, or that sits under `allow`, is exactly what it FAILs.
 
 ### 1.4 Verify before relying on it
 - Validate the settings JSON: it must be **strict JSON** — **no `//` comments** (Claude Code silently
   drops a comment-bearing file *whole*, voiding every rule with no error — verified CC 2.1.201, §9.1;
-  `scripts/audit.sh` FAILs a non-loadable file) — and the hook command must be present.
-- Pipe-test the auto-commit hook in a throwaway repo (`/tmp`) before trusting it —
-  confirm it commits when dirty, is a clean no-op when the tree is clean, and (now that it
-  surfaces failures) reports a *blocked* commit instead of falsely succeeding.
+  `scripts/audit.sh` FAILs a non-loadable file). Check it parses:
+  `python3 -c "import json,sys;json.load(sys.stdin)" < .claude/settings.json`.
+- **Any guard hook you wired: confirm its entry carries `"onFailure": "block"`**, then prove it
+  blocks when the hook itself fails (point it at a missing interpreter and attempt the guarded
+  action). A hook that crashes or times out otherwise lets the action through.
 - **Any blocking git hook (§1.3b): prove it actually *fires*, not just that its checker
   works.** Stage a throwaway `.env` and attempt a real commit — confirm git *rejects* it.
   "The checker exits non-zero" and "git invokes the checker" are different links, and only a
-  real commit attempt tests the wiring. Confirm the hook is executable *on disk* (mode
+  real commit attempt tests the wiring. Then confirm the opposite direction: a commit that only
+  *deletes* that file from tracking (`git rm --cached .env`) is **accepted**. Confirm the hook is executable *on disk* (mode
   100755, not just in the index) and that `core.hooksPath` is set.
 - **Validate the settings the way the *tool* sees them, not just JSON-parse.** Anthropic
   *silently strips* invalid/unknown settings keys field-by-field, so a typo'd or
@@ -810,7 +800,7 @@ never a two-file canonical/adapter split, which just drifts). **Write its rules 
 tool-neutral.** If anything other than this agent may work here (Intake Q6 — another
 LLM/tool, a teammate, CI), phrase the durable rules — commit discipline, doc discipline,
 sensitive paths — as plain repo facts ("commit in small logical units", "never overwrite
-`secrets/`"), *not* as "the Claude Stop hook does X". The *mechanism* is this agent's; the
+`secrets/`"), *not* as "a Claude hook does X". The *mechanism* is this agent's; the
 *rule* belongs to the repo, so any tool that reads the contract inherits it. This — plus
 the audit (§1.6) — is the kit's real tool-agnostic layer: both are read/run by anything,
 with no per-clone activation and nothing to silently switch off (unlike a git hook).
@@ -845,7 +835,7 @@ the *same set* you put in `denyWrite` §1.3; they belong in both places).
 
 ## How we build here (the short version — distilled from the Harness Kit)
 - **Simple over easy** — un-braid concepts, make each decision in one place, name the trade-offs.
-- **Small, logical commits; branch first once anyone else shares the repo — committing to `main` solo (with the auto-commit net) is fine** — push is a separate, explicit gate.
+- **Small, logical commits with real messages; nothing auto-commits — report any work left uncommitted at session end. Branch first once anyone else shares the repo — committing to `main` solo is fine** — push is a separate, explicit gate.
 - **Derive computed values in the API/service layer, not the client** — computed once, consistent everywhere.
 - **Tokenize the UI** — named tokens + composed primitives; no raw colours/spacing in markup.
 - **When stuck, instrument — don't loop** — after ~2 failed tries at one idea, find the real cause, then change approach.
@@ -955,7 +945,7 @@ resource (the README's METR citation), so the harness assumes that reviewer can 
 things — **write a clear spec, define "done," verify output against a named source of truth (the
 audit, the spec, or the wiki — not their gut / "looks right"), and work in small batches.** The
 guide already leans on two of these: small commits *are* the review surface (**Principle 4**), and
-review rounds per feature are what §1.6a's **Rule of Five** counts. Naming the reviewer makes that
+review rounds per feature are what the **Rule of Five** (`LESSONS.md`) counts. Naming the reviewer makes that
 review-capacity bottleneck concrete — the README's "steer = review the work in small batches" line,
 made actionable. Solo it's the one-liner (`reviewer = me`); a team's role-specific enablement — who
 reviews which class of change — scales up from it in the project's own docs, not the kit.
@@ -968,7 +958,8 @@ tokens) and **one or two starter primitives** the rest composes (a Button, a Car
 `Stack`), so screens are assembled from a kit, not styled ad hoc. The full rationale and the
 rules that keep it from rotting are **Principle 5**.
 
-**If a per-project styleguide ships in the Harness Kit, derive the tokens *from it* first** —
+**If the project has its own style guide, derive the tokens *from it* first** (the kit does
+not ship one) —
 it's the design source the tokens encode; reading values out of it beats inventing a
 parallel set that later contradicts it.
 
@@ -1053,33 +1044,37 @@ stay out of `node_modules`), and update it in the **same commit** as any deliber
 
 ### 1.6 Seed a code-health audit script
 Copy the companion **`claude-audit-base.sh`** to `<repo>/scripts/audit.sh`. It's a
-stack-agnostic skeleton: sectioned `pass/warn/fail` checks, an exit code, and a
-**regression-guards** section. At kickoff you can only wire the easy part — the
+stack-agnostic skeleton: sectioned `pass/warn/fail` checks, an exit code (0 when nothing
+FAILED — warnings are printed and do not fail the run — and 1 on any FAIL), and a
+**regression-guards** section. Secret findings report only the file, line and rule, never the
+matched text. At kickoff you can only wire the easy part — the
 TOOLING section (your real lint/test/build commands) and the generic hygiene
 checks. The valuable part grows over time:
 - As the **spec/PRD** takes shape, encode each load-bearing **invariant** as a
   grep that FAILs when violated (the linter can't see these).
-- **Every time you fix a bug, add a regression guard** so the same mistake can't
-  silently return. This is the single highest-leverage habit the script enables.
-- **Extend the safety net at the *class* level too, on a cadence.** The per-bug guard fixes one
-  instance. Periodically — every ~5 fixes, or at a regular review pass — step back over the
+- **When you fix a bug, fix the cause and test the user-visible outcome.** That is the
+  requirement. A regression check is worth adding only where it would actually catch the
+  failure coming back; a fix does not have to leave a guard, a grep or a new directive behind.
+- **Every check records the reason it exists** — the failure it came from, in a comment beside
+  it. That is what lets it be retired: a check goes when rerunning the original failure
+  without it shows the failure does not return, or when something stronger replaces it.
+  Instructions for stopping a job, revoking access and restoring data are the exception: they
+  are never retired for lack of use.
+- **Look for the *class*, on a cadence.** At a regular review pass, step back over the
   bugs you've fixed and the corrections a reviewer made and ask whether several share a
   *root class*. If three separate patches all trace to "an agent trusted a doc that had gone
-  stale," the durable fix isn't a fourth patch — it's **one** guard that kills the class (a
-  broader grep, a `CLAUDE.md` clarification, a reconcile rule). Propose it; never auto-apply.
-  Same safety net, aimed at the *pattern* instead of the *instance*.
-- **Reasonable-but-wrong means the *map* was wrong — fix the directive, not just the output.**
+  stale," the durable fix isn't a fourth patch — it's **one** fix that removes the class, and
+  it replaces (retires) the per-instance checks it makes redundant. Propose it; never auto-apply.
+- **Reasonable-but-wrong may mean the *map* was wrong.**
   Some corrections aren't bugs at all: the agent did something defensible *given what it
-  could see*, and you steered it back. The deep defect there is an assumption missing from
+  could see*, and you steered it back. The defect there may be an assumption missing from
   the map you handed it — obvious to you, written nowhere (Shihipar's "unknown knowns").
-  Fixing only the output guarantees a repeat, because the next session gets the same map.
   Ask *"what line in `CLAUDE.md` / the spec / the relevant skill would have made this
-  choice impossible?"* — and add it in the same sitting. This is the bug→guard loop aimed
-  at the *directives* instead of the checks, and it's how the contract earns its lines:
-  each one traceable to a real correction, which is also exactly the per-line test
-  (*"would removing this cause mistakes?"*) run in reverse.
+  choice impossible?"* If one clearly would have, add it. If none would, don't add a line for
+  the sake of leaving one: the per-line test (*"would removing this cause mistakes?"*) applies
+  to new lines too.
 - **The safety net has a *second feed*: bad or expensive *runs*, not just fixed bugs (item C).**
-  Everything above grows the net from *code bugs*. But an agent run can go wrong with no bug in
+  Everything above learns from *code bugs*. But an agent run can go wrong with no bug in
   sight — it loops for an hour, takes a path you didn't want, produces slop, or simply costs 5× what
   it should. That is signal too, and today most of it evaporates when the session closes. Two moves
   capture it. **(1) Keep the run legible.** Retain the **run record** — your tool's session
@@ -1087,14 +1082,13 @@ checks. The valuable part grows over time:
   "flight recorder" logs the changes you *chose*; this is raw observation, that is authored history)
   — and have the app log to a file the agent can *read*, so a post-mortem works from evidence, not
   memory. **(2) Post-mortem the bad or expensive ones.** Read the record and ask *"what directive or
-  check would've caught this?"* — then add that artifact. The output feeds the *whole* net, not just
+  check would've caught this?"* — and add one only if something would have. The output can land anywhere in the net, not just
   the audit: a regression grep, a one-line `CLAUDE.md` guardrail, a wiki incident page (the same
   retrospective shape a live incident produces), or — sharpest, when the failure was a *judgment*
   error rather than a code one — a **behavioral eval case** (§1.6b). This is the *routine* cousin of
   the incident **runbook** (`RUNBOOK.md`, §1.3a): the runbook is the *acute* emergency drill for a
   live-system mistake; this is the everyday habit of learning from any run that went badly, most of
-  which are not emergencies. The *expensive* half also lands in the scorecard (§1.6a — tokens/$ per
-  merged change) and the run-cost levers of an unattended build (Part 3.10). **Graduation:** saved
+  which are not emergencies. The *expensive* half also feeds the run-cost levers of an unattended build (§1.6a, Part 3.10). **Graduation:** saved
   transcripts + markdown notes, eyeballed on a cadence, are plenty for one project; when run volume
   outgrows what you can read by hand, graduate to a GenAI-tracing service (Langfuse, LangSmith,
   OpenTelemetry GenAI traces) — keep the same *post-mortem-into-a-check* loop, just at scale.
@@ -1119,8 +1113,9 @@ still *reads* as protection. That is **worse than no guard**: it manufactures fa
 and a check that no longer runs is just prose (§1.3a). So a rot-prone guard should **declare the
 anchor it depends on** — the file, and where practical the symbol/marker, it inspects — and the
 audit's `guarded` helper confirms that anchor still resolves *before* running the check: anchor
-present → run the guard; anchor **gone** → **WARN loudly** ("lost its anchor — re-point it or
-retire it"), **never a silent pass**. A companion **self-check** ("audit the audit") rolls up
+present → run the guard; anchor **gone** → **FAIL** ("lost its anchor — re-point it or
+retire it"), **never a silent pass** and no longer a mere warning: a safeguard whose anchor file
+or symbol has gone fails the run. A companion **self-check** ("audit the audit") rolls up
 every anchored safeguard and names the dead ones. **Honest scope:** this catches only *structural*
 rot — the anchored file/symbol vanished. It **cannot** catch *semantic* rot — the anchor still
 exists but the code it guarded was refactored so the pattern no longer means what it did; that
@@ -1130,46 +1125,24 @@ Run `bash scripts/audit.sh` after any significant edit (note: `chmod` is often
 deny-listed under the sandbox — run via `bash`, and write temp logs to `$TMPDIR`,
 not `/tmp`). It complements, doesn't replace, a judgment review of what greps miss.
 
-### 1.6a Seed the harness scorecard (the ROI gauge — see `scripts/harness-metrics.sh` + `HARNESS_LOG.md`)
-The audit (§1.6) and evals (§1.6b) are verifiers on the *work*; this is a verifier on the
-**harness itself**. The kit rests on measured evidence about the field at large (the README's
-citations), but nothing here measures whether *your* harness — the audit, the wiki, the safety net —
-is actually paying off. A rich harness costs real effort to run, so "the safety net is worth it"
-should be **shown, not assumed**. This is the gauge on your own engine: a cheap scorecard you
-glance at on a slow cadence (monthly is plenty) to watch the safety net accrete value — the natural
-companion to §1.6's habit of stepping back across your fixes.
+### 1.6a Seed the harness change log (`HARNESS_LOG.md`)
+Seed **`HARNESS_LOG.md`** at the repo **root**. This filename and location are **fixed and
+mandated by setup** so any later session — and the skill — can always find it. **Fill the anchor's
+version stamp *now***: record the kit's current commit (`git -C <kit-dir> rev-parse --short HEAD`,
+where `<kit-dir>` is the kit you were handed) and today's date in the first entry. Don't leave the
+`<commit-sha>` placeholder — that stamp is the baseline **kit-update proposals** (item Y) diffs
+against to find what the kit has added since you adopted.
 
-Seed two files, the same way you seeded the audit:
-- Copy **`scripts/harness-metrics.sh`** into the project (parallel to §1.6's `claude-audit-base.sh`
-  → `scripts/audit.sh`). It prints a snapshot of a few cheap numbers and appends them as one dated
-  line to a trend log, so the direction of travel shows up over time.
-- Seed **`HARNESS_LOG.md`** at the repo **root**. This filename and location are **fixed and
-  mandated by setup** so any later session — and the skill — can always find it. **Fill the anchor's
-  version stamp *now***: record the kit's current commit (`git -C <kit-dir> rev-parse --short HEAD`,
-  where `<kit-dir>` is the kit you were handed) and today's date in the first entry. Don't leave the
-  `<commit-sha>` placeholder — that stamp is the baseline **kit-update proposals** (item Y) diffs
-  against to find what the kit has added since you adopted.
-
-**The two files are different and complementary.** The script is the *quantitative* gauge —
-numbers, auto-appended to its own trend log. `HARNESS_LOG.md` is the *qualitative* flight recorder of
-harness *changes* — a **human** writes, in prose, *what changed in the harness and why*, one
-append-only entry per change (distinct from a *run record*, item C, which captures what an agent
-*did* during a run). **The script never writes `HARNESS_LOG.md`.** The numbers tell you *that* something moved;
-the log tells you *why* you moved it.
-
-**Don't over-instrument — a few numbers looked at monthly beat forty ignored.** Start with only the
-two the script computes for free: `CLAUDE.md` line count and audit-check count. The higher-value
-measures are **human counts, not repo-derivable** — review rounds per feature (the **Rule of Five**,
-`LESSONS.md`; a per-artifact review measure — *not* §1.6's every-~5-*fixes* class safety net, despite
-the shared five), defects caught by humans vs. by tests, escaped defects, rollbacks, effort per
-merged change. The script stubs each of these as an explicit *"human note required"* field; record
-the real ones in `HARNESS_LOG.md`, and promote one into the numeric trend only once it earns its
-keep and the project can compute it honestly. Never fabricate a zero to fill a column. Scale to the
-project: a solo effort's whole scorecard may be two numbers and a one-line log entry — that's fine.
+`HARNESS_LOG.md` is the flight recorder of harness *changes* — a **human** writes, in prose, *what
+changed in the harness and why*, one append-only entry per change (distinct from a *run record*,
+item C, which captures what an agent *did* during a run). No script writes it, and the kit ships no
+metrics script to go with it. If a number matters to you (review rounds per feature — the **Rule of
+Five**, `LESSONS.md` — escaped defects, rollbacks), write it in an entry as a human note. Never
+fabricate a zero.
 
 **The economics gauge — measure cost-per-merged-change, then *govern* by it (item Z).** One human-note
 measure earns a governing role once you fan out across agents: **tokens/$ per merged change** — the
-run's *spend* (distinct from *effort per merged change* above, which is human labor). The **levers to
+run's *spend* (distinct from human effort per merged change). The **levers to
 act on it already ship, scattered across the playbook** — Z's contribution is naming the number that
 closes the loop over them, not re-teaching them:
 - **route by model tier** — mechanical lanes (inventory, broad search, rote edits, log-summarizing) to
@@ -1183,8 +1156,8 @@ closes the loop over them, not re-teaching them:
   table as an `ask`/`deny`, never prose (item R, §1.3c);
 - **post-mortem the expensive outliers** — a run that cost 5× with no bug is signal, fed back as a
   cheaper route or a directive (item C, §1.6).
-The gauge is what makes those a *loop* instead of four disconnected habits: watch cost-per-merged-change
-on the scorecard's slow cadence and let it **drive the next routing and fan-out-width choice** — govern
+The gauge is what makes those a *loop* instead of four disconnected habits: note cost-per-merged-change
+in `HARNESS_LOG.md` on a slow cadence and let it **drive the next routing and fan-out-width choice** — govern
 the spend, don't just observe it. It stays a **human note** (tokens/$ isn't repo-derivable — never a
 fabricated zero) until the environment can report it honestly. **Scale down hard:** a solo project
 running one agent has no fleet to govern — the whole of Z reduces to *"don't burn the top-tier model on
@@ -1194,8 +1167,8 @@ a grep."* It appreciates only as orchestration does.
 fixed location (repo root), and a fixed entry shape (its *Portable schema* section), an agent in a
 *different* kit-derived repo can read it. That unlocks one specific, bounded move: when someone
 hands you a **trusted** sibling project's `HARNESS_LOG.md` — a path or URL **they give you** — read
-its entries and **propose** what's worth borrowing ("repo B added a regression guard for the same
-class of bug we keep hitting — adopt it here?"). The payoff is that hard-won harness bets travel
+its entries and **propose** what's worth borrowing ("repo B fixed the same
+class of bug we keep hitting — adopt its fix here?"). The payoff is that hard-won harness bets travel
 between projects instead of being relearned. Two rails keep it safe, and neither is optional:
 - **The human supplies the source; you do not go looking.** Never crawl, search, or fetch other
   repos' logs on your own — the practice is learning *from another's* log, not *finding* one.
@@ -1213,17 +1186,15 @@ have **kit-update proposals** (ROADMAP item Y — see `claude-project-adoption.m
 kit evolves*), the sibling capability the stamp also feeds. **Scale honestly:** a solo project may never open another repo's log; this is a capability
 held in reserve, not a chore.
 
-**The harness manifest — assumptions + freshness (optional; see `HARNESS_MANIFEST.md`).** The scorecard
-tracks *whether the harness pays off*; the log tracks *what changed*; the conformance check (§1.6c)
-tracks *what's present*. A third question none of them answers: **what does each harness part *assume*,
+**The harness manifest — assumptions + freshness (optional; see `HARNESS_MANIFEST.md`).** The log
+tracks *what changed*. A question it does not answer: **what does each harness part *assume*,
 and is that assumption still fresh?** Every part is a bet against a moving world — a Claude Code version,
 a model generation, an external API — and a bet can go stale *silently* (a tool upgrade that drops a
 settings key; a coaching line the model outgrew). `HARNESS_MANIFEST.md` (seeded at the repo **root**,
 tier-optional) is a small table that makes *which bets are due for a re-check* something you **read**
 instead of remember: one row per part, columned by **what it assumes × when you last verified it × the
 event that makes it stale**, grouped by the README's shelf-life classes (permanent / depreciating /
-appreciating). Keep it from duplicating its siblings — it is *not* a presence roster (that's
-conformance) and *not* a change history (that's the log); assumptions + freshness only. **Scale
+appreciating). Keep it from duplicating the log — it is *not* a change history; assumptions + freshness only. **Scale
 honestly:** a tiny harness (a `CLAUDE.md` + a deny floor) doesn't need one — skip it until the harness
 has several moving parts.
 
@@ -1279,68 +1250,21 @@ the two grade types; it ships with one golden and one rubric example). Run `bash
 at the maintenance moments above (exit 0 = every eval held). Like the audit, it ships mostly
 empty on purpose — its worth grows as you add the cases that encode *this* project's judgment.
 
-### 1.6c Seed the adoption check (the conformance verifier — see `scripts/kit-conformance.sh`)
-The audit (§1.6), the scorecard (§1.6a), and the evals (§1.6b) each verify one artifact; **this
-verifies that the harness itself got *adopted* — completely and conformantly.** It is §1.4's
-"prove it bites, don't trust a self-report" discipline turned on the *whole kit*: a roster check
-over the artifacts kickoff (or adoption) should have produced — `CLAUDE.md` and its routing and
-reviewer blocks, the per-repo secret-read floor, a working `scripts/audit.sh`, the behavioral
-evals, the wiki's incident pages, the action-risk gates. Seed it like the others:
-`scripts/kit-conformance.sh` ships pre-placed; run `bash scripts/kit-conformance.sh` after setup
-and periodically thereafter (it is also the anchor **item Y** reads to re-propose upgrades as the
-kit itself evolves).
-
-**It is NOT a second audit — different altitude, different cadence.** The audit asks "is the
-*code* healthy?" after every edit; this asks "is the *harness* installed?" once, then
-periodically. `scripts/audit.sh` is just **one line item** on this roster — checked *present and
-`bash -n`-valid*, never **executed** here (running it would check code health at the wrong cadence
-and couple the two scripts). Where the two overlap they share a predicate on purpose — the
-`action-risk` marker-join, the `*.eval.md` count, the `## Review` and `## Knowledge & memory`
-anchors — one language, two questions.
-
-**The exit model is deliberately lenient — and that is what keeps it agnostic.** It **FAILs only
-what no correct adoption could omit** (a `CLAUDE.md`; the `.claude/settings.json` floor file; a valid
-audit) and **WARNs everything a lean-but-correct project may legitimately skip** (the wiki, evals, a
-named reviewer, action-risk gates — a code-only solo throwaway has none of these and is *right* not
-to; and, concordant with the audit, a settings floor that guards writes but not reads is a WARN, not
-a FAIL, since the managed floor's `Read(**/.env)` may cover the repo's secrets).
-It exits nonzero **only on FAIL**, so a lean adoption passes clean-with-warnings and only a missing
-*floor* artifact blocks. And it is **structural only**: it proves an artifact is *present*, not
-that it is *correct* (a routing block that actually routes; evals that test something real) — that
-read is the fan-out's job, below.
-
-**For a big adoption, fan out — the kit's own Part 3 playbook, turned on itself.** When the kit is
-too big for one session to read without blowing its context — the very risk that makes a
-mark-it-done self-report untrustworthy — don't make one agent check everything. A **coordinator**
-assigns **one sub-agent per conformance area** (contract/floor · evals · wiki · action-risk ·
-reviewer), each **loading only its slice** of the kit and the project, each running its part of
-`kit-conformance.sh` **and** doing the semantic read the grep can't; a final pass **merges the
-verdicts into one adoption scorecard**. That is the kit's own fan-out doctrine aimed at itself —
-parallel read-only verifiers + a single writer (**Part 3.1**), each returning a conclusion so no one
-context holds the whole kit (**Part 3.13**), under the **"don't trust a subagent's self-report"**
-rule (**Part 3.8**).
-**Scale honestly:** a lean adoption gets just the script; fan out only when the kit outgrows a
-single context.
-
 ### 1.7 Confirm and hand off
 Tell the user setup is done, remind them to **enter auto mode (`Shift+Tab` cycles the
 permission mode) and restart so the sandbox initializes** (the sandbox comes from settings, not
 from `Shift+Tab`), then ask for the spec.
 
-**Close with an HTML kickoff report — quiz included (Standard+; skip for a throwaway).**
+**Close with an HTML kickoff report (Standard+; skip for a throwaway).**
 Before asking for the spec, emit a small, self-contained **HTML report** of what was just
 installed: each artifact created, each gate wired **with its bite-test result** (the command
-attempted → blocked/prompted, verbatim), and what the tier skipped and why. This is
+attempted → blocked/prompted, verbatim), what the first end-to-end loop ran on (Order of work),
+and what the tier skipped and why. This is
 Principle 2's format-follows-reader rule aimed at the one document the user most needs to
-*actually read* — a green checklist in scrollback doesn't get re-read; a report does. **End
-it with a ~5-question comprehension quiz** (Shihipar's post-implementation practice): which
-layer is the hard floor and why, what the sandbox does and doesn't cover, what a `//` in
-`settings.json` does, who reviews against which source of truth, where a new durable fact
-goes. The harness's weakest link is a human who doesn't know what their own gates do —
-verifying the *person* understood is the cheapest check in the whole kit, and this is its
-first instance. The report is an **ephemeral review surface, not documentation** — leave it
-uncommitted (or under a gitignored `reports/`); the durable truth is `kit-conformance.sh`
-plus the files themselves. **When the spec arrives, run Principle 6's
+*actually read* — a green checklist in scrollback doesn't get re-read; a report does. The
+report is an **ephemeral review surface, not documentation** — leave it
+uncommitted (or under a gitignored `reports/`); the durable truth is the files themselves and
+the `bash scripts/audit.sh` result. **When the spec arrives, run Principle 6's
 interview-before-plan on it** — one question at a time, prioritized by which answers would
 change the architecture — before anything gets built. The spec is a map, and the moment it
 lands is the cheapest point in the whole project to find its holes.
@@ -1350,7 +1274,7 @@ guide, the templates, the audit *base*) is used **once**, at kickoff. **Do not c
 the project repo, and do not `@`-import it from `CLAUDE.md` or paste its content there** —
 either would reload the whole kit into *every* future session's context for no benefit. What
 persists in the repo are the kit's **outputs**: `CLAUDE.md`, `.claude/settings.json`,
-`scripts/audit.sh`, `scripts/eval.sh`, `scripts/harness-metrics.sh`, `scripts/kit-conformance.sh`,
+`scripts/audit.sh`, `scripts/eval.sh`,
 `evals/`, `HARNESS_LOG.md`, `wiki/`, `README.md`, the filled-in PRD, and — when the project's
 harness grows into them — the tier-optional `HARNESS_MANIFEST.md`, `TOOL_INVENTORY.md`, and
 `RUNBOOK.md`.
@@ -1472,9 +1396,9 @@ internal reasoning, which is a different thing and not wanted.)
 
 ### Principle 4 — Commits: small logical units + detailed messages
 Commit history is documentation of intent over time.
-- Hand-commit at meaningful checkpoints with full messages, so the tree is already
-  clean when the Stop hook fires (the hook is a silent fallback, not the primary
-  committer).
+- Commit your own work at meaningful checkpoints with full messages. Nothing
+  auto-commits: at the end of a session, report any work left uncommitted (what, and why)
+  rather than sweeping it into a commit.
 - Imperative subject ≤ ~72 chars; body explains the *why* and trade-offs.
 - **A change record has two readers — write for both.** A commit body (or, once work lands
   via PRs, the PR description) is read twice: by a **human reviewing now**, and by an
@@ -1487,32 +1411,30 @@ Commit history is documentation of intent over time.
   instead of reconstructed from the diff.
 - Code + docs + tests travel together in one logical commit.
 - **Auto mode makes you the deliberate committer, and small commits are the review
-  surface.** Auto mode removes the approval pauses where you'd normally hand-commit, so the
-  Stop hook can quietly become the *primary* committer and collapse history into coarse,
-  unreviewable blobs. Counter it: commit as soon as a coherent unit is done (a function +
+  surface.** Auto mode removes the approval pauses where you'd normally hand-commit, so work can
+  pile up into one coarse, unreviewable blob. Counter it: commit as soon as a coherent unit is done (a function +
   its test + its docs), not when the turn happens to end. Those small commits are a chain of
   bisectable, revertible diffs reviewable *after the fact*, by you or an agent — that's how
   reviewability coexists with **autonomy**: keep moving, leave a clean trail. Reviewability
   is a property of *commit granularity*, not of stopping to ask more often — don't turn it
-  into a human-approval gate. The anti-pattern is the 1,500-line blob (or a Stop-hook
-  mega-commit).
-- **Branch first for team / Standard+ work; solo-on-`main` with the auto-commit net is
+  into a human-approval gate. The anti-pattern is the 1,500-line blob.
+- **Branch first for team / Standard+ work; solo-on-`main` is
   fine.** Once *anyone else* shares the repo (another tool, a teammate, CI — Intake Q6), a
   branch keeps `main` a stable, verified baseline — merge only when tests and the audit
   pass. But on a genuinely solo project, "never commit to `main`, even solo" is a rule no
-  mechanism here enforces and you won't follow; committing to `main` with the auto-commit
-  net is fine — don't build branch-aware machinery to police a rule you've opted out of.
+  mechanism here enforces and you won't follow; committing to `main`
+  is fine — don't build branch-aware machinery to police a rule you've opted out of.
   **The one carve-out: an *unattended* run is not "solo on `main`."** A background/overnight
   committer runs in its **own worktree, never your `main` working tree** (Part 3.11) — so it
   never races or sweeps your half-done work into a commit. Solo-on-`main` is a rule about
   *attended, interactive* work; hands-off runs get isolation regardless of team size.
 - **Know the honest ceiling of automation.** Mechanisms here *enforce presence* (a doc
   exists; no secret staged) and *detect drift*; none authors a message or supplies
-  judgment about when and what to commit. And auto-commit is runtime-coupled (git has no
-  commit-on-change event), so only the **rules** travel to another tool, never the act.
-  A mechanism handles *catching what you missed*, not committing.
+  judgment about when and what to commit. Committing is the agent's (or the human's) own act;
+  only the **rules** travel to another tool.
 - **Push is outward-facing; treat it as a gate.** A commit is local and reversible;
-  a push is not. Confirm explicitly before pushing; never let it happen as a side
+  a push is not (and a merge less so — the `ask` on it is a pause, not a control; what
+  prevents a merge is the GitHub-side rule, §1.3b). Confirm explicitly before pushing; never let it happen as a side
   effect of an autonomous build run. **Encode the gate as a rule, not a sentence:** a
   conversational "don't push" can be lost on context compaction, so a non-negotiable
   boundary belongs in an *ask/deny* rule (push behind a one-confirmation `ask`, never a soft
@@ -1830,8 +1752,8 @@ don't have.
     environment exposes richer budget controls, the probe above found them.)
 11. **One committer per tree — in a shared tree that's the main session; and isolate any
     *unattended* committer.** Parallel agents committing race on the git index. In a
-    shared tree, agents write only; the main session hand-commits per area afterward (the
-    Stop hook is the safety net). An agent in its **own worktree** may commit freely —
+    shared tree, agents write only; the main session hand-commits per area afterward
+    (nothing auto-commits — uncommitted work is reported, not swept). An agent in its **own worktree** may commit freely —
     that's part of what isolation buys — but integration still lands through the main
     session. And run any
     *unattended* committer (an overnight build, the scheduled wiki reconcile) in its **own
@@ -1840,9 +1762,8 @@ don't have.
     carve-out to Principle 4's *solo-on-`main` is fine*: that rule is about **attended,
     interactive** work — an *unattended* committer gets its own worktree regardless of team
     size, so it never touches your `main` working tree.) The unattended
-    auto-committer should stage **explicit paths only** (the concern is known there), never
-    `git add -u` the whole tree — the generic session-end net keeps `git add -u` only
-    because it can't know your paths. **Keep the worktree *in-repo* and gitignored, not at a
+    committer should stage **explicit paths only** (the concern is known there), never
+    `git add -u` the whole tree. **Keep the worktree *in-repo* and gitignored, not at a
     sibling path.** Under the floor's `sandbox.allowUnsandboxedCommands: false`, a worktree
     added *outside* the repo (`git worktree add ../topic`) writes outside the sandbox's
     filesystem boundary and **hard-fails** — the sandbox refuses the out-of-tree write. Put
@@ -1931,16 +1852,17 @@ don't have.
 - [ ] floor **proved to FLOW** (Part 0 "Verify the floor flows"): agent-driven `git push` of a throwaway branch **succeeds** after its ask-prompt — a broken sanctioned path manufactures route-around pressure; fix the push path before any agent is told to push
 
 **Per project:**
+- [ ] **Order of work kept:** after the safety setup (Part 0 + §1.1–§1.4), **one real user action works end to end on its intended target** (real device / real service, realistic data) and what it ran on is recorded — *before* the wiki, audit seeding, evals, shared abstractions or any parallel work
 - [ ] `git init`
 - [ ] tailored `.gitignore` committed
 - [ ] sensitive paths identified (ask before writing settings)
 - [ ] daily commands identified (ask before writing settings)
 - [ ] who-else-commits identified (Intake Q6 — drives the §1.3b secret hook + audit-in-CI)
 - [ ] go-live boundary identified (Intake Q7 — commit vs. deploy/rsync; drives where the freshness check lives)
-- [ ] `.claude/settings.json` (sandbox + auto-approve + allowlist + denies + Stop hook)
+- [ ] `.claude/settings.json` copied from `templates/project.settings.json` and adapted (allowlist + asks + denies + sandbox paths; no auto-commit hook; any guard hook carries `"onFailure": "block"`)
 - [ ] `denyWrite` covers `.env*`/`secrets/**` **plus this project's sensitive paths**
 - [ ] **per-repo floor applied to EVERY tier (incl. Lean):** project secret-*read* denies (`.env*`, `secrets/**`) + native `Write`/`Edit` denies on the same paths + enforcement-file denies (`.claude/settings.json`, `hooks/**`) — on top of the Part 0 machine floor (which carries the `~/.ssh`/`~/.aws`/`~/.npmrc` denies + the OS sandbox) (§1.3, §1.3a)
-- [ ] `git push` / `gh pr merge` in the **`ask`** tier (prompts even in auto mode), not hard-denied — push is a one-confirmation gate (§1.3a, Principle 4)
+- [ ] `git push` / `gh pr merge` / writing `gh api` calls in the **`ask`** tier (prompts even in auto mode), not hard-denied — a one-confirmation pause, **not a control**: only a GitHub-side rule (branch protection / ruleset, agent on a non-admin identity) prevents a merge (§1.3, §1.3b, Principle 4)
 - [ ] `CLAUDE.md` left **ungated** (never in `ask`/`deny`) — the write-back loop edits it nearly every session
 - [ ] (if the project acts beyond its own code) **action-risk table** in `CLAUDE.md` naming each gate's **exact settings rule** in its last column + that same rule **wired comment-free into `.claude/settings.json`** — deterministic gates, not prose; the audit joins table↔rule by the rule string (§1.3c, §1.6)
 - [ ] `defaultMode: "auto"` set in **USER `~/.claude/settings.json`** (ignored from project/local) — assume auto mode is the posture
@@ -1951,16 +1873,16 @@ don't have.
 - [ ] (if the agent has tools reaching outside the repo — MCP/connectors/APIs) `TOOL_INVENTORY.md` seeded at root — per tool: scope, reads/writes, **credential location + how to disable** (item T, §1.3a); one MCP server → one row
 - [ ] (if a worktree under `allowUnsandboxedCommands:false`) kept **in-repo + gitignored**, not a sibling path that hard-fails (Part 3.11)
 - [ ] `chmod` deny relaxed if deploy target requires it
-- [ ] settings JSON validated — **strict JSON, no `//` comments** (a comment makes Claude Code silently drop the whole file, §9.1; `scripts/audit.sh` FAILs a non-loadable one); auto-commit hook pipe-tested (surfaces a *blocked* commit, not a false success); (if a blocking hook §1.3b) proved it FIRES via a real blocked commit
+- [ ] settings JSON validated — **strict JSON, no `//` comments** (a comment makes Claude Code silently drop the whole file, §9.1; `scripts/audit.sh` FAILs a non-loadable one); (if a blocking hook §1.3b) proved it FIRES via a real blocked commit **and** still accepts a commit that only deletes a secret-named file
 - [ ] settings committed with a detailed message
 - [ ] `CLAUDE.md` created: stack, deploy target + quirks, sensitive paths, daily commands
 - [ ] `scripts/audit.sh` seeded from `claude-audit-base.sh`; TOOLING section wired; git-hygiene secret gate active
-- [ ] safeguards anchored — each absence-in-a-file guard wrapped in `guarded "<what>" "<anchor>" "<symbol>" && { … }` so a renamed anchor **WARNs (rotted), never passes green**; the SAFEGUARD SELF-CHECK rolls them up (structural rot only — semantic drift is a human read) (§1.6, item H)
-- [ ] safety net fed from **both** sources — a guard per fixed bug **and** a post-mortem of any bad/expensive *run* (keep the run's transcript + app logs the agent can read; ask "what check would've caught this?" → a grep / `CLAUDE.md` line / wiki page / eval case) (§1.6, item C)
+- [ ] safeguards anchored — each absence-in-a-file guard wrapped in `guarded "<what>" "<anchor>" "<symbol>" && { … }` so a renamed anchor **FAILs (rotted), never passes green**; the SAFEGUARD SELF-CHECK rolls them up (structural rot only — semantic drift is a human read) (§1.6, item H)
+- [ ] bugs fixed at the **cause**, with the user-visible outcome tested; every check records the reason it exists (so it can be retired when the original failure no longer returns without it, or something stronger replaces it); bad/expensive *runs* post-mortemed from the transcript + app logs (§1.6, item C)
 - [ ] (if the project has dependencies) known-vulnerability scan active in `scripts/audit.sh` — detects the lockfile's ecosystem + runs its scanner (`npm audit`/`pip-audit`/`cargo audit`/…), WARNs on high/critical, and reports a visible `SKIPPED` (never green) when it can't run; the `SECURITY` entropy pass complements the `key=` secret grep (§1.6)
-- [ ] (if non-throwaway) `scripts/harness-metrics.sh` (ROI gauge) seeded + `HARNESS_LOG.md` seeded at repo root (fixed name); start with the free-to-compute numbers (§1.6a)
-- [ ] (optional — once the harness has several moving parts) `HARNESS_MANIFEST.md` seeded at repo root — one row per part, columned by *assumes × last-verified × re-verify trigger* (assumptions + freshness — **not** presence, which is conformance, nor history, which is the log); its depreciating rows name the **Claude Code upgrade → re-run §1.4** trigger (§1.6a, items W + J)
-- [ ] (if a 2nd committer — Q6) secret-only `hooks/pre-commit` installed + `core.hooksPath` set + verified by a real blocked commit (§1.3b); `bash scripts/audit.sh` wired into CI
+- [ ] (if non-throwaway) `HARNESS_LOG.md` seeded at repo root (fixed name), version stamp filled (§1.6a)
+- [ ] (optional — once the harness has several moving parts) `HARNESS_MANIFEST.md` seeded at repo root — one row per part, columned by *assumes × last-verified × re-verify trigger* (assumptions + freshness — **not** history, which is the log); its depreciating rows name the **Claude Code upgrade → re-run §1.4** trigger (§1.6a, items W + J)
+- [ ] (if a 2nd committer — Q6) secret-only `hooks/pre-commit` installed + `core.hooksPath` set + verified by a real blocked commit (§1.3b); `bash scripts/audit.sh` wired into CI via `templates/ci-audit.yml` (fails on the audit's exit code)
 - [ ] (if a spec/PRD exists) its load-bearing invariants extracted into the audit INVARIANTS + `CLAUDE.md`; kept as a **living** doc (item E) — `reconcile-code` anchor filled, at repo root, updated in the same commit as any deliberate behavior change (§1.5c, §1.7)
 - [ ] (if it deploys as a running system — Q10) the PRD's **Production runtime** section filled or explicitly dated: path-to-prod + staging, runtime secrets (not the dev `.env`), observability, deploy rollback — these live in the PRD or nowhere (§1.0a)
 - [ ] routing rule applied: guardrail → `CLAUDE.md`, machine-check → audit, intended behavior → spec/PRD, full story (code-why/dead-ends/history) → wiki (Principle 2)
@@ -1969,14 +1891,13 @@ don't have.
 - [ ] human-facing `README.md` created from `readme-template.md`; `reconcile-code` anchor filled with its real source paths so the audit can flag drift (§1.5c)
 - [ ] (if non-throwaway) knowledge wiki scaffolded + seeded with 2–3 real incident/decision pages; engine seeded from `claude-wiki-base.py` → `wiki/wiki.py` (`.last-reconcile` gitignored); **both** maintenance triggers wired (`/wiki` + the unattended reconcile pass); `WIKI_LINT_CMD=python3 wiki/wiki.py lint` wired into the audit (see `llm-wiki-kickoff.md`)
 - [ ] (if non-throwaway) behavioral evals seeded — `evals-template/` → `evals/` + `claude-eval-base.sh` → `scripts/eval.sh`, one golden + one rubric case; re-run at a model upgrade / big `CLAUDE.md` edit / new skill (§1.6b)
-- [ ] `scripts/kit-conformance.sh` seeded; `bash scripts/kit-conformance.sh` reports **zero FAIL** after setup — the *adoption* verifier (is the harness installed? — not code health, that's the audit): FAILs only the irreducible floor, WARNs what a lean project may skip; **fan out per area for a big adoption** (§1.6c, item O)
 - [ ] (if UI) design tokens + a starter primitive seeded before the second screen (Principle 5)
 - [ ] backups/dumps/temp kept OUT of the repo tree (`$TMPDIR`); data store + its sidecars + `*.bak` gitignored (§1.2)
 - [ ] (if on a mounted/synced volume) venv + caches symlinked to local disk; `git check-ignore` verified; mtime not trusted (§1.1a)
 - [ ] (evolving a live system) baseline pinned before a calc refactor; data migration → backup + branch + two-part rollback (Principle 10)
 - [ ] (if the project has out-of-git state — DB / hosted config / deploy / external backend) before an agent-assisted change to it: **snapshot + documented way back + a recovery owner** (item S / Principle 10); a pure library needs none
 - [ ] (if a live system an agent could damage) `RUNBOOK.md` seeded at root — the forward contain → revoke/rotate → identify → undo-or-notify → safeguard procedure, kept where a stressed human finds it fast (item U, §1.3a)
-- [ ] (Standard+) **HTML kickoff report** emitted — artifacts + gates with verbatim bite-test results + tier skips — ending in the ~5-question comprehension quiz; left uncommitted (ephemeral surface, not documentation) (§1.7)
+- [ ] (Standard+) **HTML kickoff report** emitted — artifacts + gates with verbatim bite-test results + tier skips; left uncommitted (ephemeral surface, not documentation) (§1.7)
 - [ ] user reminded to enter auto mode (`Shift+Tab`) **and restart so the sandbox initializes** (sandbox is from settings, not `Shift+Tab`)
 - [ ] noted the maturity trigger: it **adds conditional hardening above the always-on floor** (Q9 secret add-ons · Q6 server-side + CODEOWNERS) — *not* a switch to a more restrictive mode (the managed hard floor is **Part 0**, done once per machine)
 - [ ] principles internalized; ready for the spec
