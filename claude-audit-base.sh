@@ -822,7 +822,7 @@ if [ "${n_evals:-0}" -gt 0 ]; then
     [ -f "$ROOT/scripts/eval.sh" ] && pass "eval runner wired (scripts/eval.sh)" \
                                    || warn "evals/ present but no scripts/eval.sh runner — copy claude-eval-base.sh → scripts/eval.sh (REFERENCE.md, 'Other')"
 else
-    warn "no behavioral evals — the judgment verifier that catches agent regressions at a model / CLAUDE.md / new-skill change; seed evals/ + scripts/eval.sh from the kit (REFERENCE.md, 'Other')"
+    echo "  ·  no behavioral evals — optional, and not seeded by default (REFERENCE.md, 'Other')"
 fi
 
 # ═══════════════════════════════════════════════════════════════════════════
