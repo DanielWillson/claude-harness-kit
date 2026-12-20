@@ -522,6 +522,42 @@ for e in p.get("allow", []):
     fi
 fi
 
+# Checks skipped in an emergency (REFERENCE.md, 'The rule on checks'; added 2026-12-20). Under deadline
+# pressure a slow check is the first thing cut, and a cut made without a way back becomes permanent. So a
+# skip is one line in CLAUDE.md with a restore date, in the same spirit as a pre-authorisation:
+#   Skipped until YYYY-MM-DD: `<check>` — <why>; restore: <what brings it back>
+# A skip in force WARNS (a weakened check is never quiet). It FAILS once its date has passed, if the date is
+# not a real date, if the line is not in that form, or if it names a check on the "Never skipped:" line.
+# What this cannot do: tell whether the check is really back, or who wrote the line.
+if [ -n "$CONTRACT_MD" ] && [ -f "$CONTRACT_MD" ]; then
+    sk_lines=$(grep -iE 'skipped until' "$CONTRACT_MD" 2>/dev/null | grep -v 'YYYY-MM-DD' || true)
+    sk_never=$(grep -iE '^[[:space:]]*-[[:space:]]*Never skipped:' "$CONTRACT_MD" 2>/dev/null | grep -oE '`[^`]+`' | tr -d '`' | tr '[:upper:]' '[:lower:]' || true)
+    if [ -n "$sk_lines" ]; then
+        sk_today=$(date +%F)
+        while IFS= read -r sk; do
+            [ -z "$sk" ] && continue
+            if ! printf '%s' "$sk" | grep -qE 'Skipped until [0-9]{4}-[0-9]{2}-[0-9]{2}: `[^`]+`.*restore:[[:space:]]*[^[:space:]]'; then
+                fail "check skip line is not in the exact form, so its date cannot be checked: $(printf '%s' "$sk" | cut -c1-90) — write it as: Skipped until <date>: \`<check>\` — <why>; restore: <what brings it back>"
+                continue
+            fi
+            sk_date=$(printf '%s' "$sk" | sed -E 's/.*Skipped until ([0-9-]{10}).*/\1/')
+            sk_check=$(printf '%s' "$sk" | sed -E 's/.*Skipped until [0-9-]{10}: `([^`]*)`.*/\1/')
+            sk_lc=$(printf '%s' "$sk_check" | tr '[:upper:]' '[:lower:]')
+            if ! python3 -c 'import datetime,sys; datetime.date(*map(int, sys.argv[1].split("-")))' "$sk_date" 2>/dev/null; then
+                fail "check skip has a date that is not a real date ($sk_date), so it can never come back: $sk_check"
+            elif [ -n "$sk_never" ] && printf '%s\n' "$sk_never" | grep -qxF "$sk_lc"; then
+                fail "check skip names a check this project never skips: $sk_check — restore it now ($CONTRACT_NAME, 'Never skipped')"
+            elif [ "$sk_date" \< "$sk_today" ]; then
+                fail "check skip passed its restore date ($sk_date) and is still listed: $sk_check — restore the check and remove the line; moving the date is the owner's decision"
+            else
+                warn "check skipped until $sk_date: $sk_check — reports that lean on it say so"
+            fi
+        done <<EOF
+$sk_lines
+EOF
+    fi
+fi
+
 # ═══════════════════════════════════════════════════════════════════════════
 section "GIT HYGIENE"
 # A pre-commit hook can refuse a newly staged secret, but it cannot catch one that was

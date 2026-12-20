@@ -7,6 +7,8 @@
 #   5. Pre-authorisations: only an exact, dated, parseable one that no ask or deny rule matches passes;
 #      a raw git push and a left-behind allow entry FAIL.
 #   6. A rule, a secret-looking file or a source directory that is not there is never reported as fine.
+#   7. A check skipped in an emergency: a dated skip warns; past its date, unreadable, or of a check the
+#      project never skips, it FAILS.
 # Everything here is fake. No network, no real credentials.
 set -uo pipefail
 KIT="$(cd "$(dirname "$0")" && pwd)"
@@ -105,6 +107,27 @@ printf '%s' "$out" | grep -q '✓  pre-authorised until 2099-01-01, exact, under
 pa 'Pre-authorised until 2099-01-01: `Bash(git push origin *)` — any branch' '"Bash(git push origin *)"'
 printf '%s' "$out" | grep -q '✗  pre-authorisation contains a wildcard' && [ "$rc" -eq 1 ] && ok "a wildcard push FAILS" || bad "a wildcard push was not failed (rc $rc)"
 BASE_SETTINGS="$BASE_SETTINGS_KEEP"
+
+# Checks skipped in an emergency (added 2026-12-20). A skip carries a dated restore; once the date has
+# passed, or if the line cannot be read, or if it names a check the project says is never skipped, it FAILS.
+# Each failing case below passed in silence on the script before that date.
+sk() {  # sk <skip line> ; sets $out and $rc
+    cp CLAUDE.md.keep CLAUDE.md
+    printf '\n## Checks in an emergency\n- Never skipped: `secret scan`, `tests for what changed`.\n- %s\n' "$1" >> CLAUDE.md
+    printf '{"permissions":{%s}}' "$BASE_SETTINGS" > .claude/settings.json
+    out="$(AUDIT_SKIP_SCA=1 bash scripts/audit.sh 2>&1)"; rc=$?
+}
+sk 'Skipped until 2099-01-01: `full end-to-end suite` — the shared runner is down; restore: rerun it once the runner is back'
+printf '%s' "$out" | grep -q '⚠  check skipped until 2099-01-01: full end-to-end suite' && [ "$rc" -eq 0 ] && ok "a dated, readable skip of an allowed check warns and does not fail" || bad "a valid skip line was not reported as a warning (rc $rc)"
+sk 'Skipped until 2020-01-01: `full end-to-end suite` — the shared runner is down; restore: rerun it once the runner is back'
+printf '%s' "$out" | grep -q '✗  check skip passed its restore date (2020-01-01)' && [ "$rc" -eq 1 ] && ok "a skip past its restore date FAILS" || bad "a skip past its restore date was not failed (rc $rc)"
+sk 'Skipped until 2099-13-45: `full end-to-end suite` — the shared runner is down; restore: rerun it'
+printf '%s' "$out" | grep -q '✗  check skip has a date that is not a real date' && [ "$rc" -eq 1 ] && ok "a skip with an impossible date FAILS" || bad "a skip with an impossible date was not failed (rc $rc)"
+sk 'Skipped until 2099-01-01: full end-to-end suite, for now'
+printf '%s' "$out" | grep -q '✗  check skip line is not in the exact form' && [ "$rc" -eq 1 ] && ok "a skip line the audit cannot read FAILS" || bad "an unreadable skip line was not failed (rc $rc)"
+sk 'Skipped until 2099-01-01: `Secret scan` — slow today; restore: turn it back on tomorrow'
+printf '%s' "$out" | grep -q '✗  check skip names a check this project never skips: Secret scan' && [ "$rc" -eq 1 ] && ok "a skip of a never-skipped check FAILS" || bad "a skip of a never-skipped check was not failed (rc $rc)"
+cp CLAUDE.md.keep CLAUDE.md
 
 # A table rule that is only PART of a real entry is not wired: `Bash(gitpush *)` is not `Bash(git push *)`.
 printf '# Fixture\n\n## Action-risk gates <!-- action-risk -->\n| push | `Bash(gitpush *)` |\n\n## Next\n' > CLAUDE.md
