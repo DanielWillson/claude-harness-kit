@@ -367,18 +367,23 @@ Nothing here restarts a dead session: a person starts the next one, which resume
   `REFERENCE.md`, a different model family matters more than a stronger model; where none is set up, a
   fresh session that has not seen the builder's reasoning.
   An outside review runs through `templates/outside-review.py`, once the owner allows it (`REFERENCE.md`).
-- **Review.** At most three rounds. After two failed rounds, stop patching and restate what must be true;
-  the third goes to a fresh reviewer. A piece rejected a third time is held: it goes in the waiting file
-  with that one requirement, and work moves on. Every finding names a concrete failure a person would see.
+- **Review.** Matched to the change: a separate review for the strongest-tier areas, a first build, privacy,
+  deleting data, anything hard to undo and low-level platform code; a small fix goes build, self-check,
+  automated check. Notes come back as one round of fixes. At most three rounds. After two failed rounds,
+  stop patching and restate what must be true; the third goes to a fresh reviewer. A piece rejected a third
+  time is held: it goes in the waiting file with that one requirement, and work moves on. Every finding
+  names a concrete failure a person would see.
 - **Work in flight** is kept to what the checks and the owner can absorb. Finished work the owner cannot
-  yet look at is stock, and the waiting file is a queue too.
-- **Not early.** A merge queue: only with several branches finishing an hour and a test run too long to
-  give each its own. A standing helper for one duty (a "superfan"): when one kind of judgement call arrives in a steady stream;
-  never a watcher on a watcher. Sessions that watch other sessions: only with such a queue, and only if it blocks more
-  than a few times a day. A script or standing rule that refuses work below a fixed threshold of memory,
-  load or disk: not adopted (in the one project studied such gates stalled work and their numbers
-  drifted); what is used instead is a judgement made for each run and revisited, as under "Machine load".
-  A log line added by every change: never; derive the history from git.
+  yet look at is stock, and the waiting file is a queue too. What a user reported, and can see, goes to the
+  front. Before speeding anything up, measure where work waits between stages, not only each stage.
+- **Not early.** A merge queue: only with several branches finishing an hour and a test run too long to give
+  each its own (its rules: `REFERENCE.md`, "Projects with a merge queue"). A standing helper for one duty (a
+  "superfan"): when one kind of judgement call arrives in a steady stream; never a watcher on a watcher.
+  Sessions that watch other sessions: only with such a queue, and only if it blocks more than a few times a
+  day. A script or standing rule that refuses work below a fixed threshold of memory, load or disk: not
+  adopted (in the one project studied such gates stalled work and their numbers drifted); what is used
+  instead is a judgement made for each run and revisited, as under "Machine load". A log line added by every
+  change: never; derive the history from git.
 
 ## Parallel work
 
@@ -395,13 +400,14 @@ on a short job, one helper on a long run (where the main session builds nothing)
 3. **Thin worktrees.** `worktree.symlinkDirectories` shares a dependency folder between worktrees with an
    identical lockfile, and `worktree.sparsePaths` checks out part of a large repository (always include
    `.claude`). They apply only to worktrees Claude Code creates. A shared dependency folder is read-only:
-   install or rebuild in a tree that does not share. Key names read from documentation in December 2026,
-   not exercised; confirm them before relying on them.
+   install or rebuild in a tree that does not share. Never link to an older checkout's dependencies, and cap
+   each build cache; disk fills faster than memory (`REFERENCE.md`, "Parallel-work defaults"). Key names
+   read from documentation in December 2026, not exercised; confirm them before relying on them.
 4. **Remove finished worktrees.** Copy `claude-worktree-cleanup.py` to `scripts/worktree-cleanup.py`.
    `python3 scripts/worktree-cleanup.py` lists what it would remove and changes nothing; `--apply`
    removes. It removes by state (merged, clean, idle, not locked), never by age alone and never by force.
    It cannot tell whose a worktree is: where another session works in the repository, name your own
-   (`--apply PATH ...`). Run it at the start of a session that will fan out.
+   (`--apply PATH ...`). Run it at the start of a session that will fan out, and when a branch merges.
 5. **Overflow goes to cloud sessions** (`claude --cloud "task"`). Push the branch first. Send only work
    whose data, identity and permissions fit what the repository's own settings allow.
 
@@ -451,15 +457,16 @@ outlast one session".
    work until space is recovered. Choose the levels from the free space and the size of one build. They
    are your working levels for this run, not a gate enforced on anyone. Other projects on the computer,
    and what the owner is doing on it, change every one of these answers.
-3. Record the four in the hand-off file, with the date and the reading behind them. Change them when a
-   later reading or the work calls for it, and record the change. Give each heavy job a time limit that a
-   program applies (the test runner's or the tool call's own timeout). While building, run only the tests
-   for what changed; run the full check once per finished piece. Stop every background job you started
-   before you report.
+3. Record the four in the hand-off file, with the date and the reading behind them. Change them when a later
+   reading or the work calls for it, and record the change. Give each heavy job a time limit that a program
+   applies (the test runner's or the tool call's own timeout). While building, run only the tests for what
+   changed, and never fewer; run the full check once per finished piece. Stop every background job you
+   started before you report.
 4. Clean only what the run made, by state and never by age (`scripts/worktree-cleanup.py` for worktrees).
    A tool's cache is removed whole or left alone, never trimmed from inside.
 5. Say in the report when a shortage of disk, memory or time weakened a check. A check skipped or run on a
-   stand-in for that reason is reported as that, never as passed.
+   stand-in for that reason is reported as that, never as passed. Only a check `CLAUDE.md` lists as one that
+   may be skipped is skipped, with a dated restore line the audit fails once past (`REFERENCE.md`).
 
 ## Secrets
 
@@ -473,7 +480,8 @@ outlast one session".
   `gh auth token`, `gh auth git-credential`, `gh auth status`, `gh config`, `git credential` and
   `git-credential-*`, `security find-generic-password`, `security find-internet-password`,
   `security dump-keychain`.
-- Backups, dumps and database copies never go inside the repository tree. Use `$TMPDIR`.
+- Backups, dumps and database copies never go inside the repository tree. A throwaway copy goes in
+  `$TMPDIR`; nothing that must survive does, because the system empties temporary folders after a few days.
 - A secret already tracked in git is an incident. If it may be live, tell the owner at once to revoke or
   rotate it (that step is theirs and comes first); then untrack it, and only then go on.
 - When the project first holds a real credential, do `REFERENCE.md`, "Secrets", before using it.

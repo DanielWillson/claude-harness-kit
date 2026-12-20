@@ -34,6 +34,8 @@ Lines about the hand-off file, the waiting file and writing to the owner are for
 - The session the owner talks to plans, briefs and judges. It hands reading and building to subagents and keeps their conclusions.
 - Use the smallest model that does the job well. Use the strongest for design, anything hard to undo, and reviews of those.
 - Nobody judges their own work. A fresh agent that did not build it tries to break it by running it. A report is a claim: rerun the check yourself.
+- Match the review to the change. A separate review for: the strongest-tier areas in `CLAUDE.md`, a first build of something new, privacy, deleting data, anything hard to undo, low-level platform code. A small fix goes build, self-check, the automated check (the brief's check and the tests). Gather all review notes into one round of fixes.
+- What a user or the owner reported, and can see, goes to the front of what starts next. Before speeding anything up, measure where work waits between stages, not only how long each stage takes.
 - Touch only what the task needs. A defect found on the way that is not the task is recorded (in the hand-off file's list of what could start next, or in the waiting file if it needs the owner) and work carries on, unless it blocks the task or is unsafe to leave.
 - Ask how the repository already handles this before deciding how to build it.
 - Quality, security and simplicity before speed. No option, parameter or helper without a present caller.
@@ -42,6 +44,7 @@ Lines about the hand-off file, the waiting file and writing to the owner are for
 ## The window and the machine
 - At about half the context window, refresh the hand-off file; at about three-quarters, write one a fresh session could start from; then carry on. With no reliable reading of the window, do not guess: refresh the file at every check-in.
 - If a subagent dies, restart it; do not take over its work. If the same brief dies three times, stop and tell the owner what is failing. Keep test output and diffs short in your own context.
-- Run only as many builders and heavy jobs (full test suite, cold build, simulator) as the limits set for this run allow. While building, run only the tests for what changed.
+- Run only as many builders and heavy jobs (full test suite, cold build, simulator) as the limits set for this run allow. While building, run only the tests for what changed; never fewer than those, however short the time.
+- Nothing that must survive goes in a system temporary folder (`$TMPDIR`, `/tmp`): the system empties them after a few days.
 - Look at free disk before starting agents, against the two working levels the main session chose for this run and wrote in the hand-off file: at the first, stop and clean up; at the second, start no new work until space is recovered. They are a judgement for this run, revisited at each reading, not a fixed gate. Clean only what you made, by state (merged, clean), never by age; where another session works in the repository, name your own worktrees to the clean-up command.
 - Stop every background job you started before you report.
