@@ -166,6 +166,7 @@ owner's decision and have not been exercised with this kit.
 | 3 | As 2, and the checks cannot be altered by the agent | as 2, plus required checks the agent's identity cannot change |
 
 Where GitHub cannot enforce level 2 or 3, the agent hands over a patch and never holds merge rights.
+`templates/github-level.py show` says which level GitHub enforces; only the owner runs its `set` (deny it).
 Whatever the level:
 
 - A push is confirmed explicitly and never happens as a side effect of a build run.
@@ -365,6 +366,7 @@ Nothing here restarts a dead session: a person starts the next one, which resume
   checks themselves) and reviews of those. For final verification, and for review at the points named in
   `REFERENCE.md`, a different model family matters more than a stronger model; where none is set up, a
   fresh session that has not seen the builder's reasoning.
+  An outside review runs through `templates/outside-review.py`, once the owner allows it (`REFERENCE.md`).
 - **Review.** At most three rounds. After two failed rounds, stop patching and restate what must be true;
   the third goes to a fresh reviewer. A piece rejected a third time is held: it goes in the waiting file
   with that one requirement, and work moves on. Every finding names a concrete failure a person would see.

@@ -50,6 +50,15 @@ The approval files go in `approvals/` at the root of the main checkout, written 
 to the agent (`Edit` and `Write` denies and `sandbox.filesystem.denyWrite`; the fragment is in
 "Pre-authorised actions").
 
+## GitHub level and outside review
+
+| File | Goes to | Notes |
+|---|---|---|
+| `github-level.py` | `<repo>/scripts/github-level.py` | `show` and `plan 1\|2\|3` read only; `set` is the owner's (`--i-am-the-owner`) and changes one ruleset of its own. Deny `Bash(python3 scripts/github-level.py set*)` to the agent. See "GitHub levels". |
+| `github-level.selftest.sh` | beside the copy | Run with `bash <selftest> <tool>`; it uses a fake `gh`, nothing reaches GitHub. |
+| `outside-review.py` | the owner's `~/.local/bin/outside-review`, only where the owner allows code to go to another provider | Sends `git diff BASE...HEAD` and a requirements file to another company's model in its read-only mode; saves the answer as a claim to check. Needs the settings exception in "Outside review". |
+| `outside-review.selftest.sh` | used from the kit | Run with `bash <selftest> <tool>`; it uses a fake reviewer, nothing is sent. |
+
 ## CI
 
 | File | Goes to | Notes |
