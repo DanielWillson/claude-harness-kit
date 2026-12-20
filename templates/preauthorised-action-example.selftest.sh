@@ -8,6 +8,7 @@
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 TOOL_SRC="${1:-$HERE/preauthorised-action-example.py}"
+TOOL_SRC="$(cd "$(dirname "$TOOL_SRC")" && pwd)/$(basename "$TOOL_SRC")"
 FX="$(mktemp -d "${TMPDIR:-/tmp}/preauth-selftest.XXXXXX")" || exit 1
 trap 'rm -rf "$FX"' EXIT
 PASS=0; FAIL=0
