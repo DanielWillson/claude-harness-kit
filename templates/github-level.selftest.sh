@@ -87,6 +87,8 @@ st = {"signed_in": True, "enforced": True, "next_id": 100, "rulesets": [],
 if name == "level2": st["rulesets"] = [rs(7, "harness-kit-github-level", L2)]
 if name == "level3": st["rulesets"] = [rs(7, "harness-kit-github-level", L3)]
 if name == "foreign": st["rulesets"] = [rs(9, "Team rules", [{"type": "deletion"}])]
+if name == "foreign_held":
+    st["rulesets"] = [rs(9, "Protect main", [{"type": "deletion"}, {"type": "non_fast_forward"}, {"type": "update"}])]
 if name == "private":
     st["repo"].update(visibility="private", private=True)
     st["rulesets"] = [rs(7, "harness-kit-github-level", L2)]; st["enforced"] = False
@@ -127,6 +129,10 @@ scenario level3;    T show
 scenario foreign;   T show
 [ "$rc" -eq 0 ] && [ "$(last)" = "RESULT: level 1 in force" ] && has "Team rules: active, not made by this tool" && [ "$(writes)" = 0 ] \
     && ok "a foreign ruleset is reported as not the tool's own" || bad "foreign: rc $rc, $(last)"
+scenario foreign_held; T show
+[ "$rc" -eq 0 ] && last | grep -q "^RESULT: level 1 in force (merge held for administrators by other rules" \
+    && has "merge is already held" && ! has "the agent's identity may merge" \
+    && ok "another ruleset holding the merge without a review is not reported as 'the agent may merge'" || bad "foreign_held: rc $rc, $(last)"
 scenario private;   T show
 [ "$rc" -eq 0 ] && last | grep -q "^RESULT: level 1 in force (a ruleset exists but GitHub does not enforce it" && has "hands over a patch" \
     && ok "private repository, ruleset not enforced: level 1, says why" || bad "private: rc $rc, $(last)"

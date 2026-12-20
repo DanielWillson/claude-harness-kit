@@ -256,7 +256,14 @@ def show(s, out=print):
     out("")
     names = {1: "the agent's identity may merge", 2: "the owner holds the merge",
              3: "the owner holds the merge and named checks must pass"}
-    out("Level %d in force: %s." % (level, names[level]))
+    if level == 1 and have["update"]:
+        # Rules made outside this tool can hold the merge without requiring an approval.
+        out("Level 1 by this tool's count, because GitHub does not require an approving review. But the")
+        out("merge is already held: only an administrator can update %s, so an identity without" % b)
+        out("administrator rights cannot merge. Still open: an administrator can push to %s without a" % b)
+        out("pull request.")
+    else:
+        out("Level %d in force: %s." % (level, names[level]))
     if level < 3:
         missing = [PART_WORDS[k].format(b=b) for k in PART_WORDS if not have[k]]
         if level == 2 or not missing:
@@ -265,6 +272,8 @@ def show(s, out=print):
     if mine and mine.get("enforcement") != "active":
         out("This tool's ruleset is present but not active (%s), so it enforces nothing." % mine.get("enforcement"))
     tail = " (but see MOST IMPORTANT above: this sign-in is an administrator)" if admin and level > 1 else ""
+    if level == 1 and have["update"]:
+        why += " (merge held for administrators by other rules; no approving review required)"
     return level, "RESULT: level %d in force%s%s" % (level, why, tail)
 
 

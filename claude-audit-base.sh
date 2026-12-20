@@ -357,6 +357,18 @@ if [ -f "$CLAUDE_SETTINGS" ]; then
 else
     echo "  ·  no .claude/settings.json — no project-level rules to check"
 fi
+# A desktop-app session in a worktree reads project settings from the MAIN checkout, not the worktree
+# (Claude Code docs, "What worktrees share with the main checkout"). A main checkout left behind means
+# sessions run on old ask/deny rules whatever is committed. Local only: a warning, since a branch that
+# changes settings legitimately differs.
+main_co=$(git -C "$ROOT" worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')
+if [[ -n "$main_co" && "$main_co" != "$ROOT" && -z "${CI:-}" ]]; then
+    if [[ -f "$main_co/.claude/settings.json" ]] && cmp -s "$main_co/.claude/settings.json" "$CLAUDE_SETTINGS"; then
+        pass "main checkout's .claude/settings.json matches this worktree's"
+    else
+        warn "the main checkout's .claude/settings.json ($main_co) differs from this worktree's — desktop-app sessions read the MAIN checkout's copy, so its ask/deny rules are the ones in force; remedy: git pull in the main checkout (expected on a branch that changes settings)"
+    fi
+fi
 
 # Managed-floor drift: the template in git improves; the installed root-owned copy doesn't
 # follow. World-readable, so WHEN readable we diff the critical family. Absent (CI, or an
