@@ -300,7 +300,9 @@ restart; two sessions stopped on purpose). Not tried: a crash in the middle of a
 - An unattended run commits in its own worktree, never in the owner's working tree.
 - Before the run, with the owner present: install dependencies, list expected hosts in
   `sandbox.network.allowedDomains`, confirm every command the run will use is allowed, and dry-run the
-  exact launch action, because the first use of a tool can prompt and stall the run at step one.
+  exact launch action, because the first use of a tool can prompt and stall the run at step one. Before a
+  long run, also rehearse: stop it on purpose in its first minutes and have a fresh session resume from the
+  hand-off file alone. The long run starts only if that works.
 - For work longer than one session or one context window, see "Long runs" below.
 
 ## Long runs

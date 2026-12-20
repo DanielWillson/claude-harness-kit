@@ -504,6 +504,7 @@ Progress is read from commits, not from a line in the hand-off file. In two tria
 3. Ask once for the routine actions the run will need and have the owner pre-authorise the ones they want ("Pre-authorised actions").
 4. Start the recurring check-in prompt and watch one check-in fire before the owner leaves.
 5. Do the steps under "Preparing an unattended run".
+6. Rehearse a stop before each long unattended run. Start the run, stop it on purpose in its first minutes, and have a fresh session resume from the hand-off file alone (with `CLAUDE.md` and the waiting file, and nothing from the conversation). The long run starts only if the fresh session finds the next step, repeats nothing outside git and carries on; otherwise correct the file and rehearse again. Where it comes from: in the two trials, sessions stopped on purpose were resumed this way, and the stale "in flight" line was found only because the resuming session checked the history (the owner's decision, 2026-12-20, made it a standing step).
 
 **The hand-off file**
 - One file, in the repository and never in a temporary folder (the system empties those), at the path named in `CLAUDE.md` (the template suggests `HANDOFF.md`, and `WAITING-ON-OWNER.md` for the waiting file). Scripts the run depends on live in the repository for the same reason.
