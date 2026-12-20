@@ -4,7 +4,8 @@
 #   2. A rule the action-risk table says is gated, but which sits under "allow" or is missing, FAILS.
 #   3. The exit code is the result: 1 on any FAIL, 0 when there are only warnings.
 #   4. The contract file's "Harness seeded from" line: absent is a note, unfilled WARNS, filled passes.
-#   5. Pre-authorisations: only an exact, dated, parseable one passes; a left-behind allow entry FAILS.
+#   5. Pre-authorisations: only an exact, dated, parseable one passes; a left-behind allow entry FAILS;
+#      a push passes only for one named branch, never forced, never the default branch.
 #   6. A rule, a secret-looking file or a source directory that is not there is never reported as fine.
 # Everything here is fake. No network, no real credentials.
 set -uo pipefail
@@ -89,6 +90,25 @@ pa 'Pre-authorised until 2099-01-01: `Bash(send-mail --to list.txt)` — the one
 printf '%s' "$out" | grep -q 'allow entry that an ask rule also covers' && bad "a dated pre-authorisation was reported as left behind" || ok "the same allow entry with its dated line is not reported"
 [ "$rc" -eq 0 ] && ok "and the audit exits 0 for it" || bad "expected exit 0 for a valid pre-authorisation under an ask rule, got $rc"
 printf '%s' "$out" | grep -q 'note: an ask rule also matches this command' && ok "and it is noted that the ask rule may still prompt" || bad "no note that an ask rule also matches the pre-authorised command"
+
+# A pre-authorised push: one named branch passes; a forced push, a refspec, a wildcard or the default branch FAILS.
+# The forced-push and default-branch cases passed on the script before 2026-12-20.
+pa 'Pre-authorised until 2099-01-01: `Bash(git push origin agent-run-2099-01)` — the run'"'"'s own branch; never forced' '"Bash(git push origin agent-run-2099-01)"'
+printf '%s' "$out" | grep -q '✓  pre-authorised until 2099-01-01, exact and wired under allow: Bash(git push origin agent-run-2099-01)' && [ "$rc" -eq 0 ] && ok "a push of one named branch passes" || bad "a push of one named branch did not pass (rc $rc)"
+for r in 'git push --force origin agent-run' 'git push origin agent-run --force' 'git push -f origin agent-run' 'git push origin +agent-run' 'git push origin agent-run:main' 'git push origin agent-run other-branch' 'git push'; do
+    pa "Pre-authorised until 2099-01-01: \`Bash($r)\` — the run" "\"Bash($r)\""
+    printf '%s' "$out" | grep -q '✗  pre-authorised push is not one named branch' && [ "$rc" -eq 1 ] && ok "a pre-authorised push FAILS: $r" || bad "a pre-authorised push was not failed: $r (rc $rc)"
+done
+for b in main master refs/heads/main; do
+    pa "Pre-authorised until 2099-01-01: \`Bash(git push origin $b)\` — the run" "\"Bash(git push origin $b)\""
+    printf '%s' "$out" | grep -q '✗  pre-authorised push names the default branch' && [ "$rc" -eq 1 ] && ok "a pre-authorised push of the default branch FAILS: $b" || bad "a push of the default branch was not failed: $b (rc $rc)"
+done
+git -C "$FX" config init.defaultBranch trunk
+pa 'Pre-authorised until 2099-01-01: `Bash(git push origin trunk)` — the run' '"Bash(git push origin trunk)"'
+printf '%s' "$out" | grep -q '✗  pre-authorised push names the default branch (trunk)' && [ "$rc" -eq 1 ] && ok "the repository's own default branch name is read, not only main and master" || bad "a push of the configured default branch was not failed (rc $rc)"
+git -C "$FX" config --unset init.defaultBranch
+pa 'Pre-authorised until 2099-01-01: `Bash(git push origin *)` — any branch' '"Bash(git push origin *)"'
+printf '%s' "$out" | grep -q '✗  pre-authorisation contains a wildcard' && [ "$rc" -eq 1 ] && ok "a wildcard push FAILS" || bad "a wildcard push was not failed (rc $rc)"
 
 # A table rule that is only PART of a real entry is not wired: `Bash(gitpush *)` is not `Bash(git push *)`.
 printf '# Fixture\n\n## Action-risk gates <!-- action-risk -->\n| push | `Bash(gitpush *)` |\n\n## Next\n' > CLAUDE.md

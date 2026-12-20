@@ -461,6 +461,9 @@ fi
 #   - a date that is not a real date (the comparison is on text, so 2026-13-45 never expired);
 #   - an allow entry that an ask rule also matches, with no dated line: what is left behind when the
 #     line is deleted and the allow entry is not.
+# And a pre-authorised push (the owner's decision of 2026-12-20) must be exactly
+# `Bash(git push <remote> <branch>)`: a flag (--force), a refspec or '+', a second branch, or the
+# default branch (main, master, HEAD, the remote's HEAD, init.defaultBranch) FAILS.
 # What this still cannot do: revoke anything. It reports on the next run of the audit, not on the date.
 pa_live=""
 if [ -n "$CONTRACT_MD" ] && [ -f "$CONTRACT_MD" ]; then
@@ -475,12 +478,30 @@ if [ -n "$CONTRACT_MD" ] && [ -f "$CONTRACT_MD" ]; then
             fi
             pa_date=$(printf '%s' "$pa" | sed -E 's/.*Pre-authorised until ([0-9-]{10}).*/\1/')
             pa_rule=$(printf '%s' "$pa" | sed -E 's/.*Pre-authorised until [0-9-]{10}: `([^`]*)`.*/\1/')
+            # A push may be pre-authorised for one named branch only: never forced, never the default branch.
+            pa_push=""
+            if printf '%s' "$pa_rule" | grep -qE '^Bash\([[:space:]]*git[[:space:]]+push([[:space:]]|\))'; then
+                if ! printf '%s' "$pa_rule" | grep -qE '^Bash\(git push [A-Za-z0-9_][A-Za-z0-9._-]* [A-Za-z0-9_][A-Za-z0-9._/-]*\)$'; then
+                    pa_push="form"
+                else
+                    pa_remote=$(printf '%s' "$pa_rule" | sed -E 's/^Bash\(git push ([^ ]+) .*/\1/')
+                    pa_branch=$(printf '%s' "$pa_rule" | sed -E 's/^Bash\(git push [^ ]+ ([^)]+)\)$/\1/; s#^refs/heads/##')
+                    pa_default=$(git -C "$ROOT" symbolic-ref --quiet --short "refs/remotes/$pa_remote/HEAD" 2>/dev/null | sed "s#^$pa_remote/##")
+                    case " main master HEAD $pa_default $(git -C "$ROOT" config init.defaultBranch 2>/dev/null) " in
+                        *" $pa_branch "*) pa_push="$pa_branch" ;;
+                    esac
+                fi
+            fi
             if ! python3 -c 'import datetime,sys; datetime.date(*map(int, sys.argv[1].split("-")))' "$pa_date" 2>/dev/null; then
                 fail "pre-authorisation has a date that is not a real date ($pa_date), so it can never expire: $pa_rule"
             elif [ "$pa_date" \< "$pa_today" ]; then
                 fail "pre-authorisation expired on $pa_date and is still listed: $pa_rule — remove the line from $CONTRACT_NAME and the allow entry from .claude/settings.json"
             elif printf '%s' "$pa_rule" | grep -q '\*'; then
                 fail "pre-authorisation contains a wildcard: $pa_rule — it must be one exact command"
+            elif [ "$pa_push" = "form" ]; then
+                fail "pre-authorised push is not one named branch: $pa_rule — the only form is \`Bash(git push <remote> <branch>)\`: no flag (never --force), no refspec or '+', one branch (REFERENCE.md, 'Pre-authorised actions')"
+            elif [ -n "$pa_push" ]; then
+                fail "pre-authorised push names the default branch ($pa_push): $pa_rule — an unattended run may push only its own branch, never the default one"
             elif [ -f "$ar_settings" ] && perm_is "$ar_settings" allow "$pa_rule"; then
                 pass "pre-authorised until $pa_date, exact and wired under allow: $pa_rule"
                 pa_live="$pa_live
