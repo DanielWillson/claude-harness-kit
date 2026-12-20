@@ -215,6 +215,7 @@ database or a deploy pipeline also adds the items marked "if".
    the `@WORKING-WITH-THE-OWNER.md` line in `CLAUDE.md` pulls it in (it becomes the project's own file).
    Confirm it is loaded: ask a fresh session and a helper what the first rule under "Keep going" is.
    Before a line is removed from either file, the removal is tested on the weakest model that reads it.
+   Copy `templates/BRIEF.md` to the repository root unchanged, so later sessions can read it.
 2. **The audit.** Copy `claude-audit-base.sh` to `scripts/audit.sh`. Point its TOOLING section at the real
    lint, test and build commands. Run it as `bash scripts/audit.sh`: exit 0 means nothing failed (warnings
    are printed and do not fail), exit 1 means a failure, and the last lines carry a `RESULT:` line. A
@@ -249,7 +250,7 @@ to watch it.
 
 ## Handing work over: the brief
 
-Whenever a fix, a feature or a correction is handed to an agent, use `templates/BRIEF.md`. A check is
+Whenever a fix, a feature or a correction is handed to an agent, use the project's `BRIEF.md`. A check is
 written first, by a different session from the one that builds, from the complaint in the words of the
 person who has the problem (for a new feature, from the owner's own line saying what it must do, word
 for word). The check must fail now, for that reason. The builder gets the check frozen:

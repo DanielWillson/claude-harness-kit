@@ -61,6 +61,7 @@ the table must appear word for word under `ask` or `deny` in `.claude/settings.j
 - Hand-off file (what is in flight, what the owner was told, this run's limits, the next step): `<HANDOFF.md>` on branch
   `<the run's branch>`, written and committed by the main session only. Read it first after a compaction or a fresh
   start (`git show <the run's branch>:<HANDOFF.md>` from another checkout). Waiting on the owner: `<WAITING-ON-OWNER.md>`.
+- Handing work to an agent: `BRIEF.md` (copied from the kit unchanged).
 
 ## Commands and quirks
 - test: `<command>`; lint: `<command>`; run: `<command>`

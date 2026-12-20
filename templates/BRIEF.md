@@ -1,6 +1,7 @@
 # The brief
 
 One page. Use it whenever work is handed to an agent: a fix, a feature, a correction to a document.
+It is copied unchanged to the project's root at setup, so every later session can read it.
 It is the part of this kit with the most evidence behind it. In December 2026 three real past failures
 were replayed through it (a phone-only app bug, a wrong number in a data pipeline, a wrong fact on a
 published page); in each, an agent that knew only the complaint wrote a check that failed on the broken
