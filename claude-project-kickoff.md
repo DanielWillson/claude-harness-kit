@@ -256,7 +256,8 @@ person who has the problem (for a new feature, from the owner's own line saying 
 for word). The check must fail now, for that reason. The builder gets the check frozen:
 it may not edit, move, skip or weaken it. A builder that thinks the check is wrong says so and proposes a
 change for the next run. On finding something unsafe, stop at once and report. A bug brief carries evidence
-and no theories (see "Long runs").
+and no theories (see "Long runs"). Before work that mirrors, extends or switches on existing code, a fresh
+agent that will not build reads that code and the stored data it acts on for faults; the builder gets its report.
 
 ## Reporting
 

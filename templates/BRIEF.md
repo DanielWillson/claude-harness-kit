@@ -58,6 +58,9 @@ The check must fail now, for the reason in the complaint. Run it and show the ou
   afterwards.* Then say how else the work will be judged, and say only what is true: *a second check you
   cannot see, from another author*, or *the same check, run again by someone other than you*. Do not
   claim a hidden check when there is only a re-run; a re-run shares the first check's blind spots.
+- **For work that mirrors, extends or switches on existing code: a report on that code.** Before the
+  builder starts, a fresh agent that will not do the building reads the existing code, and the stored data
+  it acts on, for faults, and reports them. Give the builder that report.
 - These rules:
 
 > 1. Fix the cause, not the symptom. Do not special-case the check or hide the failure.
