@@ -231,8 +231,8 @@ database or a deploy pipeline also adds the items marked "if".
 5. **If someone else commits** (answer 3): copy `templates/ci-audit.yml` to `.github/workflows/audit.yml`.
    The job fails on the audit's exit code, and also if the audit never printed its `RESULT:` line; warnings
    do not fail it. Add the secret commit hook (`REFERENCE.md`, "Hooks and guards").
-6. **If the project holds a real credential:** `REFERENCE.md`, "Secrets", the secret commit hook, and the
-   optional guard `templates/pretool_guard.py` under "Hooks and guards".
+6. **If the project holds a real credential:** `REFERENCE.md`, "Secrets", including its optional sandbox
+   block on reading the secrets file; the secret commit hook and the optional guard, "Hooks and guards".
 7. **If the agent can touch anything that would have to be recovered** (a server, a database, a deploy,
    a published page, someone's inbox): copy `RUNBOOK.md` and fill in the specifics. If it uses tools that
    reach outside the repository, copy `TOOL_INVENTORY.md`, one row per tool.

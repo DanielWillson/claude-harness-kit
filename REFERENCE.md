@@ -320,6 +320,15 @@ Where GitHub cannot enforce the rule, the agent hands over a patch and never hol
 }
 ```
 
+- **Optional, for a project that holds credentials (not the default): a sandbox block on reading its secrets file.** The `Read` denies stop the file tools and `cat`, but not a script or interpreter (`python3 -c "open('.env')"`). This closes that path for sandboxed shell commands, using the same key the machine-level template uses for transcripts and the same paths as the project template's `denyWrite`. Merge it into the project's existing `sandbox.filesystem`:
+
+```json
+{
+  "sandbox": { "filesystem": { "denyRead": [".env", ".env.*", "**/.env", "**/.env.*", "secrets/**", "**/secrets/**"] } }
+}
+```
+
+  It also stops the project's own scripts reading the file under the sandbox, so it does not suit a project whose scripts load `.env` (kickoff, Step 2, item 6). It does not cover sandbox-excluded commands (`gh`, `docker` and the others in the machine-level file) or MCP. Check it with `claude doctor` (an invalid key is silently stripped), restart, then test with a throwaway `.env`: `python3 -c "open('.env').read()"` must fail with `Operation not permitted`. Not exercised with this kit.
 - Layers for one secret: least privilege (the token can do one thing); least exposure (it lives on one machine); read denies in the project and machine-level files plus the sandbox credential-directory denies; the network allowlist plus `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`; `.gitignore` (stops committing, not reading); `ask` on the action that uses it; and rotation immediately if a machine is lost or the token might have been exposed.
 
 ## Hooks and guards
