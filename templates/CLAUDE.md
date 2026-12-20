@@ -48,6 +48,7 @@ the table must appear word for word under `ask` or `deny` in `.claude/settings.j
 - Review: a change in a strongest-tier area, a first build of something new, privacy, deleting data or low-level platform code gets a separate review; a small fix goes build, self-check, automated check.
 
 ## Checks in an emergency
+<Delete this section where the agent cannot merge and GitHub requires the checks: there is nothing to skip.>
 The owner's lists, made before any emergency. `scripts/audit.sh` warns while a skip is in force and fails once its date has passed.
 - May be skipped for a while: <checks, by the names used here, for example `full end-to-end suite`>.
 - Never skipped: `secret scan`, `tests for what changed`, <the checks on the strongest-tier areas>.
@@ -62,7 +63,8 @@ The owner's lists, made before any emergency. `scripts/audit.sh` warns while a s
   passed. A failure followed by a pass on rerun, with nothing changed, has not passed.
 
 ## Where knowledge lives
-- The code wins over a stale document. Correct the document in the same commit.
+- Where a description and the code disagree, the code wins: correct the document in the same commit. A rule
+  in this file is not a description: it binds until it is changed here, whatever the code does.
 - Rules a session must always hold: this file. Why, history and dead ends: `wiki/` (read `wiki/index.md` and
   the relevant page before working on a subsystem). Intended behaviour: the spec. Reasons for one change: its
   commit body. Nothing about this project goes in `~/.claude` memory.
