@@ -102,3 +102,7 @@ jobs:
       - name: Outside-review self-test (refuses secrets and oversize changes; an unavailable reviewer is never a pass; fake reviewer)
         shell: bash
         run: bash templates/outside-review.selftest.sh templates/outside-review.py
+
+      - name: Contract no-loss self-test (a dropped sentence, qualifier or changed word fails; a page must be named)
+        shell: bash
+        run: bash templates/contract-no-loss.selftest.sh templates/contract-no-loss.py

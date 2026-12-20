@@ -78,7 +78,26 @@ The check must fail now, for the reason in the complaint. Run it and show the ou
 >    without forcing a fault, call it "a fix", not "the cause". Trace any error wording in the evidence to
 >    the code that prints it before believing what it says.
 
-## 4. What every report says
+## 4. What to give the reviewer
+
+Where the change gets a separate review (the project's `CLAUDE.md` says which do), the reviewer is a fresh
+agent that did not build it. Give it the complaint, the change and its parent commit, and these rules:
+
+> 1. Try to break it by running it, with the inputs the complaint names. Rerun the check yourself.
+> 2. Run each new test against the parent commit's code. A new test that passes there shows nothing about
+>    this change; say which do.
+> 3. Break the change on purpose, one piece at a time: alter or remove each line or value it added and run
+>    the tests. Name the test that catches each break. A break no test catches means nothing holds that
+>    part of the change.
+> 4. Only a finding with a concrete failure sequence sends the work back: the exact input, what comes
+>    out, and what the complaint says should come out. Everything else is a note, listed separately.
+> 5. Put every file back as you found it.
+
+(Rules 2 to 4 are from a production repository's practice. Tried in December 2026 on one small prepared
+change, two reviewers with them and two without: all four found the real fault; only the two with the
+rules reported every part of the change that no test held. A small sample.)
+
+## 5. What every report says
 
 - **What changed**, file by file.
 - **Result:** the check's output, and the other tests run.
@@ -100,7 +119,7 @@ The check must fail now, for the reason in the complaint. Run it and show the ou
 
 If nothing could be run, the status is "changed but unverified", and the report says not to ship on it.
 
-## 5. During the run
+## 6. During the run
 
 - The check that decides "done" does not change while the work is under way. A builder that thinks the
   check is wrong says so and proposes a change for the next run.
@@ -112,7 +131,7 @@ If nothing could be run, the status is "changed but unverified", and the report 
   attempts, briefed as in section 2 with the evidence and no theories. After two, a different model; in
   the cases recorded it was a different family.
 
-## 6. When the brief is not enough
+## 7. When the brief is not enough
 
 It starts from a complaint, so it does nothing for a problem nobody has noticed. What would have caught
 the data-pipeline failure at the time it was built is instruction 3 applied to ordinary tests: input in

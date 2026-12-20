@@ -20,6 +20,8 @@ proposal in step 3.
   check that already fires with the kit's version of it.
 - **Safety facts:** is a secret tracked in git, in history and not only in the working tree? Is there a
   `.claude/settings.json`, and what does it allow? Who else commits? What are the real sensitive paths?
+  Is each git hook switched on in this clone (`git config core.hooksPath`), not merely present as a file?
+  Which connected tools in this session can change other systems, and does anything limit them?
 - **Evidence:** what does `git log` show breaks repeatedly? Where do the tests exercise real behaviour?
   What conventions does the code follow in practice? Which documents contradict the code or each other?
 
@@ -44,7 +46,18 @@ done (the existing checks that stay, the kit parts this project does not need); 
 carries to current behaviour. Have a fresh session attack it, then put it to the owner. The owner reads
 one or two screens: what is wrong today that matters, what you would do, and the decisions, each able to be
 answered without the rest. The inventory, the comparisons and the method go in files the page links to,
-not in the page. A decision the owner cannot answer from its own paragraph is not ready to ask. Render it with
+not in the page. A decision the owner cannot answer from its own paragraph is not ready to ask.
+
+- Working papers (the inventory, the questions, the proposal) go in one new untracked folder, named to
+  the owner first. That is the only write before the yes.
+- A decision the owner has recorded is listed, not proposed again, even where the kit is stricter.
+- A correction to an out-of-date sentence shows the old and new wording. A sentence that looks stale may
+  still be a rule for the case it was written for; where a sentence and its enforcement disagree,
+  consider fixing the enforcement.
+- Files the agent is blocked from editing (settings, hooks) are prepared as a proposed file the owner
+  puts in place, so the work ends as a pull request plus that step. Say so in the proposal.
+- If no reviewer from a different model family is available, say in the pull request that every fresh
+  read was by the same family. Render it with
 `python3 templates/review-page/review.py PROPOSAL.md -o proposal.review.html` if it holds decisions for
 the owner. Edits begin after a yes. No answer is not a yes: what changes in a working repository is the
 owner's choice. Once it is approved, kickoff rule 5 applies inside it: a choice that can be undone you
@@ -57,14 +70,24 @@ adding. Do these before the proposal, and put their results in it.
 
 - **Inventory first.** List every rule in the existing contract and settings, and what enforces each (a
   settings rule, a named test, a check, or nothing). After the change every one is accounted for: kept,
-  moved (where), or dropped (why). Have a fresh session check the list against the result.
+  moved (where), or dropped (why). Have a fresh session check the list against the result. For a
+  contract of hundreds of rules: helpers take it by line range, each opening what a rule names; a script
+  confirms every non-blank line falls inside some row; you recheck the claims that cost most if wrong.
 - **Nothing that enforces gets weaker.** This covers settings and written rules as well as checks. Where
   the repository is stricter than a kit template, the repository's version stays. Where the kit is
-  stricter, propose it.
+  stricter, propose it. Where the repository already hands every helper a stricter brief, fold the
+  content of `templates/BRIEF.md` into that brief; a second, looser file is a step down. Where a kit word
+  already means something here (an evidence level, a file name such as `REFERENCE.md`), pick another.
 - **Shortening the always-loaded file:** move, do not delete. Keep in it only what every session needs:
   the hard rules and what enforces them, what needs the owner, how to run and test, and a table of
-  "before doing X, read Y". Everything else goes under stable headings read one at a time. Remove real
-  people's and accounts' details on the way. List anything dropped, and why, at the end.
+  "before doing X, read Y". Everything else goes under stable headings read one at a time. Remove
+  customers' and accounts' details on the way; the owner's own name on dated decisions is the owner's
+  choice. List anything dropped, and why, at the end. Read the record of any earlier shortening first.
+  Prove the move by script, not by a reader (`templates/contract-no-loss.py`, or the repository's own
+  tool where it has one): every sentence of the old file is present word for word in
+  the new file or in a page it names, and a test keeps a saved copy of what moved. That a test backs a
+  rule is not reason enough to move it: a test catches a change that breaks behaviour, not new code
+  written by an agent that never read the rule.
   A rule on a page an agent must choose to open is weaker than one it is handed, so prefer moves the
   tool makes for it: a file in `.claude/rules/` with `paths:` at its top is loaded when a session reads
   or edits a matching file, which suits rules about one part of the code (check the current Claude Code
@@ -74,6 +97,10 @@ adding. Do these before the proposal, and put their results in it.
   the right answer and where it is written. Have a weaker model answer them from the old contract and
   from the new one, and have a third agent grade both without knowing which is which. A wrong answer
   that appears only after the change is a lost rule. A question both get wrong is a rule neither states.
+  The "before" half runs before the proposal; the "after" half runs on the changed contract before the
+  pull request opens. Answerers work in a copy without the answer key. A helper is handed the
+  always-loaded file without opening anything, so add questions whose answers moved, and record which
+  pages each answerer opened: that is the test of whether a moved rule is still found.
 
 ## 4. Settings, and any tracked secret
 
@@ -84,7 +111,11 @@ on push and merge, and the choice of who may merge). Two things differ here:
 - **Find out which settings are really in force.** Compare the contract's list of gated commands with
   the settings file by script, and try each gate with a harmless form of the command. In the desktop app
   a session in a worktree reads the main checkout's settings: check that checkout is current
-  (`REFERENCE.md`, "Changing settings").
+  (`REFERENCE.md`, "Changing settings"). A blocked command the agent can check alone, because the refusal
+  comes back to it; an ask-first rule can only be shown firing with the owner watching, since a command
+  that asked and was approved looks the same to the agent as one that never asked. Check too that a
+  gated command with no settings entry fails the repository's audit and does not merely warn, and,
+  where the project has its own command-line tool, that the audit asks the tool which commands exist.
 
 - **A secret already tracked in git is an incident, handled before anything else.** If it may still be
   usable, tell the owner at once to revoke or rotate it (their step, and the first one). Add the file to
