@@ -34,6 +34,8 @@ names them.
 | A document the owner must review or decide on | `templates/review-page/review.py` |
 | The audit | `claude-audit-base.sh`, copied to `scripts/audit.sh` |
 | The wiki | `llm-wiki-kickoff.md`; `claude-wiki-base.py`, copied to `wiki/wiki.py` |
+| How agents work with the owner | `templates/WORKING-WITH-THE-OWNER.md`, copied to the project root |
+| Before a run, and at each check-in: the state of the computer | `claude-machine-state.py`, copied to `scripts/machine-state.py` |
 | Work will run in parallel | `claude-worktree-cleanup.py`, copied to `scripts/worktree-cleanup.py` |
 | Someone else commits | `templates/ci-audit.yml`, copied to `.github/workflows/audit.yml` |
 | The project handles credentials | `templates/pretool_guard.py` and `templates/pretool_guard.selftest.sh`, copied to `hooks/` |

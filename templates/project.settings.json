@@ -14,9 +14,9 @@
     "deny": [
       "Read(./.env)", "Read(./.env.*)", "Read(./secrets/**)",
       "Read(~/.ssh/**)", "Read(~/.aws/**)", "Read(~/.npmrc)", "Read(**/*.pem)", "Read(**/*.token)",
-      "Bash(gh auth token*)", "Bash(gh auth git-credential*)",
+      "Bash(gh auth token*)", "Bash(gh auth git-credential*)", "Bash(gh auth status*)", "Bash(gh config *)",
       "Bash(git credential*)", "Bash(git-credential*)",
-      "Bash(security find-generic-password*)", "Bash(security find-internet-password*)",
+      "Bash(security find-generic-password*)", "Bash(security find-internet-password*)", "Bash(security dump-keychain*)",
       "Bash(kit-canary-denied*)",
       "Write(./.env)", "Write(./.env.*)", "Write(./secrets/**)",
       "Edit(./.env)", "Edit(./.env.*)", "Edit(./secrets/**)",

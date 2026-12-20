@@ -27,8 +27,10 @@ comes up. For a repository that already works, use `claude-project-adoption.md` 
    the canary commands in Step 0 and with throwaway files.
 4. **A check that could not run is unverified, never passed.** A failure followed by a pass on rerun, with
    nothing changed, has not passed. "I don't know" is an allowed result.
-5. **Stop and ask before any action that cannot be undone and is not already allowed.** An unanswered
-   question stays open. It is never a yes.
+5. **A choice that can be undone is yours; anything else waits for the owner.** Decide it, record it as
+   your own decision with the date and the reason, and continue. Stop and ask before anything that cannot
+   be undone, spends money, leaves the computer, involves secrets or sign-ins, or is a product choice of
+   the owner's, unless that exact action is already allowed. For those, no answer is never a yes.
 6. **A rule that matters is a settings rule, a check or a GitHub rule.** A sentence in `CLAUDE.md` or in
    chat enforces nothing, and chat is lost when the context is compacted.
 7. **When an action is blocked, find out which layer blocked it** (the model, a deny rule, the sandbox, the
@@ -197,6 +199,10 @@ database or a deploy pipeline also adds the items marked "if".
    seeded from" line with the kit commit (`git -C <kit directory> rev-parse --short HEAD`) and today's
    date. Every hard rule names the check that enforces it or says nothing does yet. Keep it under about
    200 lines; depth goes to the wiki. If the repository also needs `AGENTS.md`, make one a symlink to the other.
+   Copy `templates/WORKING-WITH-THE-OWNER.md` to the repository root as well and fill in its first lines;
+   the `@WORKING-WITH-THE-OWNER.md` line in `CLAUDE.md` pulls it in (it becomes the project's own file).
+   Confirm it is loaded: ask a fresh session and a helper what the first rule under "Keep going" is.
+   Before a line is removed from either file, the removal is tested on the weakest model that reads it.
 2. **The audit.** Copy `claude-audit-base.sh` to `scripts/audit.sh`. Point its TOOLING section at the real
    lint, test and build commands. Run it as `bash scripts/audit.sh`: exit 0 means nothing failed (warnings
    are printed and do not fail), exit 1 means a failure, and the last lines carry a `RESULT:` line. A
@@ -217,9 +223,16 @@ database or a deploy pipeline also adds the items marked "if".
 7. **If the agent can touch anything that would have to be recovered** (a server, a database, a deploy,
    a published page, someone's inbox): copy `RUNBOOK.md` and fill in the specifics. If it uses tools that
    reach outside the repository, copy `TOOL_INVENTORY.md`, one row per tool.
+8. **Counts at real size.** For the product's main user actions, count what one action costs with data of
+   real size (requests, writes, records read). Write the counts in `CLAUDE.md` and count again when the
+   design changes. Counts, not timings. `REFERENCE.md`, "Build habits".
+9. **If people read the product's words:** name the reader in one sentence in `CLAUDE.md`; an error message
+   names only a cause that has been shown. `REFERENCE.md`, "Product wording".
 
 When a bug is fixed: fix the cause and test the outcome a user would see. Add a check only where it would
-catch the mistake coming back, and record beside the check why it exists.
+catch the mistake coming back, and record beside the check why it exists. When the failure was caused by a
+check, a gate or a clean-up of the harness itself, remove it or replace it; never add a further mechanism
+to watch it.
 
 ## Handing work over: the brief
 
@@ -227,7 +240,8 @@ Whenever a fix, a feature or a correction is handed to an agent, use `templates/
 written first, by a different session from the one that builds, from the complaint in the words of the
 person who has the problem. The check must fail now, for that reason. The builder gets the check frozen:
 it may not edit, move, skip or weaken it. A builder that thinks the check is wrong says so and proposes a
-change for the next run. On finding something unsafe, stop at once and report.
+change for the next run. On finding something unsafe, stop at once and report. A bug brief carries evidence
+and no theories (see "Long runs").
 
 ## Reporting
 
@@ -243,16 +257,21 @@ If nothing could be run, the status is "changed but unverified" and the report s
 Do not report setup as complete: show the audit's `RESULT:` line and the results of the attempts in
 Steps 0 and 2. A subagent's report is a claim; look at the disk and rerun the check yourself. A document
 for the owner to review is rendered with `python3 templates/review-page/review.py SOURCE.md -o OUT.html`:
-decisions first, nothing preselected, feedback copied back as plain text.
+decisions first, nothing preselected, feedback copied back as plain text. The page is for decisions that
+wait for the owner under rule 5; what is left unanswered on it stays open, and a choice that can be undone
+is not put on it. A report also says how far a change has got (the stages of done, under "Long runs").
 
 ## Unattended running
 
 These rules are the owner's decisions. One short trial run with a planned restart has been made with this kit; no long run.
 
-- **Finish line.** Build, test, and leave a change ready. Where the owner keeps the merge or publish
-  decision, the job ends there and you move on to other work. Nothing waits on the owner clearing a list.
+- **Finish line.** Build, test, and leave a change ready. Where the owner has pre-authorised delivery (the
+  merge, the deploy, the version the owner installs), the finish line is delivery. Otherwise the job ends
+  at "change ready" and you move on to other work. Nothing waits on the owner clearing a list.
 - **Unknown is allowed.** Report what was measured, what was inferred and what was not covered.
-- **Checks are fixed during a run.** The check that decides "done" does not change while work is under way.
+- **Checks are fixed during a run.** A run here means one brief: the check that decides "done" does not
+  change while that brief is being worked. Between briefs a check changes by the owner's decision, with a
+  reason and a date to look at it again.
 - **Interrupted actions outside git.** Before repeating an action that may already have happened outside
   git (a production write, a send, a deploy), find out whether it happened. If that cannot be established
   and repeating could do harm, stop.
@@ -265,8 +284,67 @@ These rules are the owner's decisions. One short trial run with a planned restar
 - Before the run, with the owner present: install dependencies, list expected hosts in
   `sandbox.network.allowedDomains`, confirm every command the run will use is allowed, and dry-run the
   exact launch action, because the first use of a tool can prompt and stall the run at step one.
-- For work longer than one context window, keep the state in files. See `REFERENCE.md`, "Unattended
-  running and reporting".
+- For work longer than one session or one context window, see "Long runs" below.
+
+## Long runs
+
+For a run that outlasts one session or one context window. The detail, the order of the first hour and
+where these rules come from are in `REFERENCE.md`, "Runs that outlast one session". They have not been
+exercised with this kit.
+
+- **The hand-off file.** One file in the repository, outside the conversation, at the path named in
+  `CLAUDE.md` (the template suggests `HANDOFF.md`). The main session alone writes it and commits it on the
+  run's branch in small commits; helpers report to the main session and do not edit it. It holds what is
+  in flight, what is blocked on what, what the owner was told and promised, the limits set for this run,
+  what could start next and what each waits on, and the exact next step. Anything said to the owner as
+  "later" goes in at once.
+- **The check-in.** On a run meant to go unattended for more than about half a day, a recurring prompt
+  starts a check-in about once an hour with the same steps each time: machine state, helpers, what the
+  owner has, the context mark, the hand-off file. In Claude Code, `/loop` runs a saved prompt on an
+  interval (for example `/loop 60m` followed by the check-in prompt, or a slash command that holds it).
+  The steps are kept in a file in the repository so every check-in runs the same ones. A run with no
+  recurring prompt relies on the session's own discipline and is weaker.
+- **Context marks.** At about half the window, refresh the hand-off file. At about three-quarters, write
+  one a fresh session could start from, complete in itself. Then carry on. A session with no reliable
+  reading of how full its window is does not guess: it refreshes the file at every check-in instead. After
+  a compaction, read `CLAUDE.md` and the hand-off file before anything else.
+- **Decide and record** (rule 5). A choice that can be undone is recorded in one dated line, "(agent
+  decision, reversible)", with the reason. What must wait goes in the project's one "waiting on the owner"
+  file, a line each: what it unblocks, the options, your recommended default, and what happens meanwhile
+  if there is no answer. Then start the next piece.
+- **Reasons to stop and wait for the owner.** Spending; secrets or sign-ins; something that cannot be
+  undone; something that leaves the computer and is not already allowed; a product choice of the owner's
+  (privacy and who can see what included); something unsafe or a credential anomaly; or every remaining
+  piece depends on a line in the waiting file. Being unsure is not a reason. The other stops named in this
+  guide still apply: rule 7 (a denied action that touches credentials), "Unattended running" (an action
+  outside git that may already have happened), "Parallel work" (a credential anomaly stops every sibling)
+  and, in `REFERENCE.md`, a brief that dies three times. A helper reporting back has not stopped the run.
+- **Stages of done.** Changed, merged, delivered (running where the owner uses it, or in the version they
+  have), opened, seen working. Only "seen working on the real thing" is "fixed". Someone on the agent's side
+  opens each new version on the real target, with data of real size, before the owner does; where the
+  agent cannot reach the target, the stage stays "delivered, not opened" and the hand-over message says so
+  first. What the owner has in their hands is read from its source each time, never from memory or a note.
+- **Helpers.** A new helper for each task. Reports of at most 200 words, with detail in a file. Helpers
+  and watchers speak only when there is something to act on. A dead helper is restarted with its brief;
+  its work is not taken over. A helper checks it is in its own folder before it edits anything.
+- **Bugs.** A bug brief carries evidence and no theories. After one failed fix, a fresh investigator takes
+  over. Every fix states a prediction that would show its theory wrong.
+- **Models.** Three tiers, chosen by what a mistake would cost, not by how hard the task looks. Smallest:
+  searches, reading, rote edits, document updates. Middle: ordinary building and its review. Strongest:
+  design, anything hard to undo (saved data formats, sign-in, money, private data, deleting data, the
+  checks themselves) and reviews of those. For final verification, and for review at the points named in
+  `REFERENCE.md`, a different model family matters more than a stronger model; where none is set up, a
+  fresh session that has not seen the builder's reasoning.
+- **Review.** At most three rounds. After two failed rounds, stop patching and restate what must be true;
+  the third goes to a fresh reviewer. Every finding names a concrete failure a person would see.
+- **Work in flight** is kept to what the checks and the owner can absorb. Finished work the owner cannot
+  yet look at is stock, and the waiting file is a queue too.
+- **Not early.** A merge queue: only with several branches finishing an hour and a test run too long to
+  give each its own. Sessions that watch other sessions: only with such a queue, and only if it blocks more
+  than a few times a day. A script or standing rule that refuses work below a fixed threshold of memory,
+  load or disk: not adopted (in the one project studied such gates stalled work and their numbers
+  drifted); what is used instead is a judgement made for each run and revisited, as under "Machine load".
+  A log line added by every change: never; derive the history from git.
 
 ## Parallel work
 
@@ -301,20 +379,49 @@ Also:
 - Subagents never push. Where one is allowed a single attempt, the stop condition is mechanical: "Attempt
   `git push` exactly once. If it fails for any reason, run zero further commands, output the error and the
   diff, and end. Auth/credential diagnosis is explicitly out of scope."
-- **Match the model to the job.** Mechanical lanes (inventory, broad search, rote edits, summarising logs,
-  simple classification) go to a cheaper model. Architecture, integration and final verification stay
-  with the strongest.
+- **Match the model to the cost of a mistake.** Mechanical lanes (inventory, broad search, rote edits,
+  summarising logs, simple classification) go to the cheapest tier. The three tiers, and who does the final
+  verification, are under "Long runs".
 - **The builder never judges its own work.** A subagent's report is a claim: rerun the check yourself and
   read the test it wrote, because a test that cannot fail also reports green. The judge is a fresh session
   or the owner. For a fix, use the brief, so the check is written by a different session from the builder.
 - **Protect the orchestrator's context.** Compaction is automatic and loses what was only said in
   conversation. Keep the plan, the task list and progress in files; ask subagents for conclusions, not
-  dumps; before a restart, write the state down and commit it. See `REFERENCE.md`, "Unattended running and
-  reporting".
-- **Machine load.** One heavy job at a time across all sessions on the computer (a full test suite, a
-  build, a simulator), and parallelism below the number of cores. Nothing in this kit enforces this yet;
-  it is advice only.
-- Keep the work in flight to what the checks can absorb. More: `REFERENCE.md`, "Parallel work and subagents".
+  dumps; before a restart, write the state down and commit it. See "Long runs".
+- How many builders and heavy jobs run at once is set for each run: see "Machine load" below.
+- Keep the work in flight to what the checks and the owner can absorb. `REFERENCE.md`, "Parallel work and subagents".
+
+## Machine load
+
+No fixed number and no gate is given here. The agent reads the actual computer, sets limits for this run,
+writes them down and revisits them. New in December 2026 and not exercised over a long run. Apart from the
+time limit in step 3, nothing enforces these limits: they are notes the session keeps, and in the one
+project's record they come from, limits kept as notes were forgotten. More: `REFERENCE.md`, "Runs that
+outlast one session".
+
+1. Copy `claude-machine-state.py` to `scripts/machine-state.py`. `python3 scripts/machine-state.py` changes
+   nothing. It prints the cores, total and free memory, swap in use, free disk, load, how many processes of
+   the usual heavy kinds are running and the memory they hold (a count by name, not a judgement of which
+   are heavy), the number of worktrees (with `--sizes`, the size of each and of the common tool caches),
+   which Claude Code settings files are present, the git identity and remote, and a starting suggestion
+   for builders and heavy jobs. The suggestion shows its arithmetic, is lowered when load is high or free
+   memory or disk is short (it says which), and is the script's own rule of thumb, not a measured result
+   (`REFERENCE.md`, "Machine limits", gives the rule). "Not readable here" is not zero.
+2. Run it at the start of a run and at every check-in. Then decide, for this run: how many builders at
+   once; how many heavy jobs at once (a full test suite, a cold build, a simulator); and two free-disk
+   levels of your own, one at which you stop and clean up and a lower one at which you stop starting new
+   work until space is recovered. Choose the levels from the free space and the size of one build. They
+   are your working levels for this run, not a gate enforced on anyone. Other projects on the computer,
+   and what the owner is doing on it, change every one of these answers.
+3. Record the four in the hand-off file, with the date and the reading behind them. Change them when a
+   later reading or the work calls for it, and record the change. Give each heavy job a time limit that a
+   program applies (the test runner's or the tool call's own timeout). While building, run only the tests
+   for what changed; run the full check once per finished piece. Stop every background job you started
+   before you report.
+4. Clean only what the run made, by state and never by age (`scripts/worktree-cleanup.py` for worktrees).
+   A tool's cache is removed whole or left alone, never trimmed from inside.
+5. Say in the report when a shortage of disk, memory or time weakened a check. A check skipped or run on a
+   stand-in for that reason is reported as that, never as passed.
 
 ## Secrets
 

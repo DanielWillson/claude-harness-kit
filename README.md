@@ -6,8 +6,9 @@ a short always-loaded contract (`CLAUDE.md`), a way of handing work over and rep
 script, and a wiki that is checked against the code.
 
 The kit is used once, at the start of a project or when adopting an existing one, and it stays outside the
-project. What remains in the project are its outputs: `CLAUDE.md`, `.claude/settings.json`,
-`scripts/audit.sh`, `wiki/`, `README.md`, the spec, and where needed `RUNBOOK.md` and `TOOL_INVENTORY.md`.
+project. What remains in the project are its outputs: `CLAUDE.md`, `WORKING-WITH-THE-OWNER.md`,
+`.claude/settings.json`, `scripts/audit.sh`, `wiki/`, `README.md`, the spec, and where needed `RUNBOOK.md`
+and `TOOL_INVENTORY.md`.
 
 ## How to start
 
@@ -44,6 +45,7 @@ Templates, copied into a project:
 | `templates/project.settings.json` | `.claude/settings.json` |
 | `templates/project.settings.local.json.example` | `.claude/settings.local.json`, after every comment line is removed |
 | `templates/CLAUDE.md` | `CLAUDE.md` |
+| `templates/WORKING-WITH-THE-OWNER.md` | `WORKING-WITH-THE-OWNER.md` at the repository root, pulled into `CLAUDE.md` by one `@` line: how agents write to the owner, keep going, keep records and use the machine |
 | `templates/BRIEF.md` | used as it is, whenever work is handed to an agent |
 | `templates/ci-audit.yml` | `.github/workflows/audit.yml` |
 | `templates/pretool_guard.py` and its self-test | `hooks/`, only for a project that handles credentials |
@@ -60,6 +62,7 @@ Scripts, copied into a project:
 | `claude-audit-base.sh` | `scripts/audit.sh` | `bash scripts/audit.sh` |
 | `claude-wiki-base.py` | `wiki/wiki.py` | `python3 wiki/wiki.py lint` |
 | `claude-worktree-cleanup.py` | `scripts/worktree-cleanup.py` | `python3 scripts/worktree-cleanup.py` |
+| `claude-machine-state.py` | `scripts/machine-state.py` | `python3 scripts/machine-state.py` (read-only: what the computer has free, and a starting suggestion for how much to run at once) |
 
 Each script has a self-test beside it (`*.selftest.sh`), and so do the guard and the review page. The kit's
 own CI (`.github/workflows/selftest.yml`) runs all of them. `wiki/` is the kit's own wiki: the sources behind its
@@ -79,11 +82,17 @@ exist but are not set up by default are listed in `REFERENCE.md`, "Other".
   the one that builds, and frozen for the run.
 - **Every claim carries an evidence level:** MEASURED, REPRODUCED, INFERRED or UNVERIFIED. A check that
   could not run is unverified. "I don't know" is an allowed result.
-- **An unattended run ends at "change ready".** Where the owner keeps the merge or publish decision, the
-  agent stops there and moves on. An unanswered question stays open.
+- **An unattended run ends at "change ready", or at delivery where the owner pre-authorised it.** When the
+  owner has not answered, the agent decides what can be undone, records it as its own decision, and
+  continues. Anything that cannot be undone, spends money, leaves the computer, involves secrets or
+  sign-ins, or is the owner's product choice waits.
+- **A long run keeps its state in one hand-off file** and sets its own limits for the computer from what
+  the computer actually has free (kickoff, "Long runs" and "Machine load").
 - **Knowledge lives in the repository,** in `CLAUDE.md`, the wiki, the spec and commit bodies, and is
   checked against the code. The code wins over a stale document.
-- **Nothing in a project's setup needs the owner's regular attention.**
+- **Nothing in a project's setup needs the owner's regular attention.** Where a review calls for the owner
+  to know the intent, they are told in the hand-over message; the work does not wait for a reply unless
+  it is on the stop list.
 
 ## What has been tried, and what has not
 
@@ -98,7 +107,9 @@ exist but are not set up by default are listed in `REFERENCE.md`, "Other".
 - Not exercised with this kit: a long unattended run; interruption and restart; an action outside git that
   may already have happened; the GitHub levels for who may merge; the Windows guidance (read from
   documentation in December 2026); the thin-worktree settings; installation by someone other than the
-  owner.
+  owner; the "Long runs" and "Machine load" rules and `claude-machine-state.py` over a real run; the
+  recurring check-in prompt (`/loop`); whether the `@WORKING-WITH-THE-OWNER.md` line loads in the main
+  session and in helpers without an approval prompt.
 
 ## What it leaves out on purpose
 
@@ -125,5 +136,6 @@ exist but are not set up by default are listed in `REFERENCE.md`, "Other".
 5. Instructions for stopping a job, revoking access and restoring data are never retired for lack of use.
 
 The same test applies to the guides and to a project's `CLAUDE.md`: a line stays if removing it would cause
-mistakes. After a model upgrade, reread the prose with that question. After a Claude Code upgrade, rerun
+mistakes, tested on the weakest model that reads it. After a model upgrade, reread the prose with that
+question. After a Claude Code upgrade, rerun
 items 5 to 7 of the kickoff's Step 0.

@@ -3,11 +3,15 @@
 <One sentence: what this is and who uses it.> Stack: <language and runtime versions, framework, key dependencies>.
 Harness seeded from claude-harness-kit at commit <kit commit> on <YYYY-MM-DD>.
 
+@WORKING-WITH-THE-OWNER.md
+
 ## Intended target
 <The real device or service this must work on, its OS and version, and the data it runs with.>
 First end-to-end loop: <the user action> ran on <device or service, OS and version, data used> on <YYYY-MM-DD>.
 A simulator, a mock or an in-process test client is a stand-in, not the target.
 Dev and production data: <what is synthetic, what is real, whether real data or credentials ever reach the agent>.
+Written for: <one sentence naming who reads the product's words, for example "someone who knows nothing technical and has just been handed this">.
+Cost of the main actions at real size: <action: requests, writes, records read, with data of real size, counted on YYYY-MM-DD; "not counted yet" until then>.
 
 ## Hard rules <!-- action-risk -->
 Each rule names what enforces it. "Nothing yet" means the rule is advice only. A settings rule quoted in
@@ -20,7 +24,8 @@ the table must appear word for word under `ask` or `deny` in `.claude/settings.j
 | <path that must never be overwritten> | <settings rule, or "nothing yet"> |
 | <action that leaves the repository: deploy, send, vendor write, spend> | <ask or deny rule, or "nothing yet"> |
 | <invariant from the spec> | <name of the check in `scripts/audit.sh`, or "nothing yet"> |
-- Stop and ask before any action that cannot be undone and is not already allowed. A prompt is a pause, not a control.
+- Stop and ask before anything that cannot be undone, spends money, leaves the computer, involves secrets or sign-ins, or is a product choice of the owner's, unless it is already allowed. A prompt is a pause, not a control.
+  A choice that can be undone is yours to make and record; see `WORKING-WITH-THE-OWNER.md`, "Keep going".
 - A denied action that touches credentials is reported, never rephrased or routed around. Never print a secret or test with a real one.
 
 ## Pre-authorised for unattended runs
@@ -36,6 +41,10 @@ the table must appear word for word under `ask` or `deny` in `.claude/settings.j
 ## Done means
 - <the check that decides done: the command and the result it must give>
 - `bash scripts/audit.sh` ends with a `RESULT:` line and exit code 0 <delete until the audit exists>.
+- Every document the change made untrue (wiki page, README, spec, user-facing copy, this file) is corrected in the same commit.
+- "Fixed" is said only of what was seen working on the intended target. Short of that, say how far it got: merged, delivered, opened by an agent on the target.
+- Stages of done here: <this project's own stages if they differ, for example a phone build or a published page; otherwise delete>.
+- Strongest-tier areas: <one line naming where a mistake is hard to undo here, for example saved data formats, sign-in, money>.
 
 ## Evidence levels (every report: what changed, what it ran on, one level, what it does not cover)
 - MEASURED: observed on the real thing (the device, production data, the published page).
@@ -49,6 +58,8 @@ the table must appear word for word under `ask` or `deny` in `.claude/settings.j
 - Rules a session must always hold: this file. Why, history and dead ends: `wiki/` (read `wiki/index.md` and
   the relevant page before working on a subsystem). Intended behaviour: the spec. Reasons for one change: its
   commit body. Nothing about this project goes in `~/.claude` memory.
+- Hand-off file (what is in flight, what the owner was told, this run's limits, the next step): `<HANDOFF.md>`, written and
+  committed by the main session only. Read it first after a compaction. Waiting on the owner: `<WAITING-ON-OWNER.md>`.
 
 ## Commands and quirks
 - test: `<command>`; lint: `<command>`; run: `<command>`

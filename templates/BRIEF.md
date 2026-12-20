@@ -19,6 +19,9 @@ They are different sessions. The one who writes the check does not write the fix
 - **The complaint in the words of the person who has the problem.** What they see, what they expected,
   and any rule they state. No guess at the cause.
 - **Where the thing lives** (the repository, the page, the command that runs one test).
+- **For a bug: evidence and no theories.** The symptom in the person's words, the raw evidence (logs,
+  screenshots, the exact message) and what has been measured. No "probably", no lead, no "check whether".
+  Earlier theories go in a separate file, opened only after the reader has written their own first one.
 - These four instructions, as written:
 
 > 1. **Test the outcome a user would see,** not how the code happens to work. The check must keep working
@@ -53,6 +56,10 @@ The check must fail now, for the reason in the complaint. Run it and show the ou
 >    source never produces, say so; correct the input, not the assertion.
 > 5. Report what you verified, on what, and what you could not verify. Passing the check is not the same
 >    as the real thing working.
+> 6. For a bug, state a prediction before you finish: what the person will see if your theory of the cause
+>    is right, and what they would see that shows it wrong. Until the reported symptom has been reproduced
+>    without forcing a fault, call it "a fix", not "the cause". Trace any error wording in the evidence to
+>    the code that prints it before believing what it says.
 
 ## 4. What every report says
 
@@ -66,6 +73,12 @@ The check must fail now, for the reason in the complaint. Run it and show the ou
   - UNVERIFIED: could not be established. Say what is missing.
 - **What it does not cover,** and what must happen before anyone treats this as done.
 
+- **How far it got.** A separate question from the evidence level: changed, merged, delivered (running
+  where the person uses it, or in the version they have), opened (someone on the agent's side has opened
+  that version on the real target), seen working there. Only the last is "fixed".
+- **Where it is started:** the file and line where the new thing is switched on in the real product.
+  Built but never switched on is not done. Say which model tier did the work if it was not the usual one.
+
 If nothing could be run, the status is "changed but unverified", and the report says not to ship on it.
 
 ## 5. During the run
@@ -76,6 +89,9 @@ If nothing could be run, the status is "changed but unverified", and the report 
   failure and say so.
 - A check that could not run is "unverified", never "passed".
 - Stop at once and report on finding something unsafe.
+- A reported bug still open after one fix goes to a fresh investigator who has not seen the earlier
+  attempts, briefed as in section 2 with the evidence and no theories. After two, a different model; in
+  the cases recorded it was a different family.
 
 ## 6. When the brief is not enough
 

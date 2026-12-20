@@ -21,7 +21,8 @@ knowledge".
 | How something works, why, history, dead ends | the wiki (read on demand) |
 | Intended behaviour | the spec |
 | The reason for one change | its commit body |
-| The owner's working style across projects | `~/.claude` memory, and nothing else goes there |
+| The owner's working style across projects | `~/.claude` memory, and nothing else goes there; anything a helper must follow is also written in `WORKING-WITH-THE-OWNER.md` |
+| How agents work with the owner in this project | `WORKING-WITH-THE-OWNER.md`, pulled into `CLAUDE.md`; a standing instruction goes in the day it is given |
 
 - Project knowledge never goes in `~/.claude` memory, project-scoped or global. It is not versioned, not
   shared and not checked, and a fact in global memory loads into every other project. If you find project
@@ -164,7 +165,8 @@ that could not run, 2 is a usage error.
 
 ## 7. The maintenance pass
 
-Run it through `/wiki` after changing code, and inside any unattended run. In order:
+A page made untrue by a change is corrected in the same commit as the change; that is the normal route.
+This pass is the net for what that missed. Run it through `/wiki`, and inside any unattended run. In order:
 
 1. `python3 wiki/wiki.py reconcile --diff`
 2. Edit the listed pages against the changes shown.
@@ -207,7 +209,8 @@ winner.
 3. When the owner rules, mark the row `[resolved]` with the decision and correct both pages to it.
 
 Until then the row stays open and both pages keep the marker. `lint` warns on rows open longer than 30
-days (`TENSION_MAX_AGE_DAYS`). An unanswered conflict is never treated as settled.
+days (`TENSION_MAX_AGE_DAYS`). An unanswered conflict is never treated as settled: which of two sources is
+true is not a choice you may decide and record. Work that does not depend on it goes on.
 
 ## 9. Growth controls: what the wiki does not have
 

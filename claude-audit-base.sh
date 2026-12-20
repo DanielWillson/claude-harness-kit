@@ -5,8 +5,8 @@
 #
 # The value of this script is NOT the generic checks below — it's the
 # project-specific ones YOU add. Encode every load-bearing invariant (from your
-# CLAUDE.md / spec) and every fixed bug as a greppable check so they can't
-# silently regress. Generic linting lives in your linter/test runner; this script
+# CLAUDE.md / spec). After a bug, add a check only where it would catch that
+# mistake coming back, and record beside it why it exists. Generic linting lives in your linter/test runner; this script
 # checks what those can't see: architecture rules, design conventions, invariants,
 # and known-bug regression guards.
 #
@@ -504,7 +504,7 @@ if git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
     #   (3) The root docs HARNESS_MANIFEST.md / TOOL_INVENTORY.md / RUNBOOK.md are in
     #       NEITHER clause by design: the kit ships them at their output name, so a project's copy
     #       is a legitimate output and there is no distinct source form to catch.
-    tracked_kit=$(git -C "$ROOT" ls-files | grep -iE '(^|/)(claude-project-kickoff|claude-project-adoption|llm-wiki-kickoff|claude-audit-base(\.selftest)?|claude-eval-base|claude-wiki-base(\.selftest)?|claude-worktree-cleanup(\.selftest)?|securing-claude-sessions|prd-template|readme-template)\.(md|sh|py)$|(^|/)evals-template/' || true)
+    tracked_kit=$(git -C "$ROOT" ls-files | grep -iE '(^|/)(claude-project-kickoff|claude-project-adoption|llm-wiki-kickoff|claude-audit-base(\.selftest)?|claude-eval-base|claude-wiki-base(\.selftest)?|claude-worktree-cleanup(\.selftest)?|claude-machine-state(\.selftest)?|securing-claude-sessions|prd-template|readme-template)\.(md|sh|py)$|(^|/)evals-template/' || true)
     [ -n "$tracked_kit" ] && { warn "Harness Kit scaffolding committed — it's one-time; keep sources out of the repo (outputs persist, sources don't)"; echo "$tracked_kit" | sed 's/^/       /'; } \
                           || pass "no Harness Kit scaffolding committed"
     # Secret pre-commit hook actually enabled? (REFERENCE.md, "Hooks and guards") A tracked hooks/ dir only
@@ -749,7 +749,7 @@ section "REGRESSION GUARDS"
 # symptom, root cause, the attempts that did NOT work, the fix — is a wiki incident
 # page (llm-wiki-kickoff.md, section 3); that's where the highest-value anti-knowledge lives.
 # ═══════════════════════════════════════════════════════════════════════════
-pass "(no regression guards yet — add one each time you fix a bug)"
+pass "(no regression checks yet — add one only where it would catch a fixed mistake coming back, with its reason beside it)"
 
 # ═══════════════════════════════════════════════════════════════════════════
 section "SAFEGUARD SELF-CHECK (audit the audit — REFERENCE.md, 'Checks, audit and CI')"

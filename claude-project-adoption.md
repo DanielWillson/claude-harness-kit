@@ -43,7 +43,9 @@ Write the proposal: the gaps; what would be added or changed, in what order and 
 done (the existing checks that stay, the kit parts this project does not need); and the risk each change
 carries to current behaviour. Have a fresh session attack it, then put it to the owner. Render it with
 `python3 templates/review-page/review.py PROPOSAL.md -o proposal.review.html` if it holds decisions for
-the owner. Edits begin after a yes. No answer is not a yes.
+the owner. Edits begin after a yes. No answer is not a yes: what changes in a working repository is the
+owner's choice. Once it is approved, kickoff rule 5 applies inside it: a choice that can be undone you
+make and record; anything else waits.
 
 ## 4. Settings, and any tracked secret
 
@@ -75,6 +77,9 @@ on push and merge, and the choice of who may merge). Two things differ here:
 - Every line is checked against the code when it is written. If you cannot point at the file that makes
   it true, it does not go in. Delete what the code contradicts.
 - Keep the template's "Where knowledge lives" section as it is.
+- If the repository has no rules for how agents work with the owner, propose
+  `templates/WORKING-WITH-THE-OWNER.md` and its one `@` line in `CLAUDE.md` (kickoff, Step 5). Where it
+  has such rules, they stay.
 - Record the kit commit and date in the template's "Harness seeded from" line. It records the original
   seeding and is not updated on a later review.
 
@@ -95,7 +100,8 @@ The rest arrives when a real event calls for it, not as one large change:
 - The first real credential brings `REFERENCE.md`, "Secrets". A second committer brings branch protection,
   CODEOWNERS and the audit in CI (`REFERENCE.md`, "Git and GitHub").
 - Work is handed over with `templates/BRIEF.md` and reported with evidence levels, as in the kickoff.
-- Parallel and unattended work come last. The kickoff's sections on both apply unchanged.
+- Parallel, unattended and long-running work come last. The kickoff's sections on them ("Unattended
+  running", "Long runs", "Parallel work", "Machine load") apply unchanged.
 
 ## Done enough
 

@@ -71,6 +71,10 @@ jobs:
         shell: bash
         run: bash claude-worktree-cleanup.selftest.sh
 
+      - name: Machine-state self-test (reports without changing anything; prints no credential)
+        shell: bash
+        run: bash claude-machine-state.selftest.sh
+
       - name: Wiki-engine regression self-test (claude-wiki-base.py FAIL paths)
         shell: bash
         run: bash claude-wiki-base.selftest.sh

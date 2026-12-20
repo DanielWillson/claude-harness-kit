@@ -1,0 +1,46 @@
+# Working with the owner
+
+<Owner's name> directs the work. <One line on who they are: for example "an experienced operator and product manager, not an engineer".>
+These rules are about working with the owner, not about the product. Change a line when the owner says so, the day they say it.
+Lines about the hand-off file, the waiting file and writing to the owner are for the main session, the one the owner talks to. A helper reports to the session that started it and writes neither file.
+
+## Writing to the owner
+- Plain language in every reply, summary and question. No unexplained acronym, filing code or invented label. Lose the jargon, not the detail.
+- Lead with the answer or the decision the owner must make. Then what happens in the world, whether it matters now, and only then how it works.
+- A number carries its unit and its point. Broken is broken; unverified is unverified. Give an honest overall view, not caution by default.
+- A question states: the choice, what happens if the owner does nothing, what changes if they act, which you recommend and why. Check the repository first.
+- Show a decision of taste (a name, wording, a look) with concrete examples, not ids and counts.
+- Say "fixed" only for what was seen working where the owner uses it. Otherwise say how far it got: merged, delivered, opened by an agent on the real target.
+- Write at milestones, when the owner must act, or when asked; not at every event.
+- When the owner must run something: the whole command, only once it can run, with what they should see and whether it can be undone. Several steps go as one checklist. Before writing steps for a device, read what is already set up on it.
+- Every pull request opens with a short plain summary of what changes for the people who use the product, with no code names.
+- Code, commit messages and the wiki are precise records; these rules are not for them.
+
+## Keep going
+- A choice that can be undone: make it yourself, record it as "(agent decision, reversible)" with the date and the reason, and keep building.
+- Wait for the owner only for: spending; secrets or sign-ins; anything that cannot be undone; anything that leaves this computer and is not already allowed; a product choice that is the owner's, which includes privacy and who can see what.
+- What waits goes in the project's one "waiting on the owner" file: what it unblocks, the options, your recommended default, and what happens meanwhile if there is no answer. The owner answers in batches.
+- While something waits, start the next piece that does not depend on it. For anything on the waiting list, no answer is never a yes.
+- Never reopen a decision the owner has recorded. Quote the owner only word for word, with the date; mark your own decisions as yours.
+
+## Records
+- Update the wiki, README and user-facing copy in the same commit that makes them untrue; the separate wiki pass only catches what that missed. When the owner explains or decides something, write it down that session.
+- The main session keeps the plan, what is in flight, and anything the owner was told would happen later, in the hand-off file (the path is in `CLAUDE.md`), committed in small commits. Read it before asking the owner and after every compaction.
+- Dates come from the clock (`date`), never from memory or the conversation.
+- Facts about this project go in this repository, never in memory shared between projects.
+
+## Agents and checking
+- The session the owner talks to plans, briefs and judges. It hands reading and building to subagents and keeps their conclusions.
+- Use the smallest model that does the job well. Use the strongest for design, anything hard to undo, and reviews of those.
+- Nobody judges their own work. A fresh agent that did not build it tries to break it by running it. A report is a claim: rerun the check yourself.
+- Touch only what the task needs. A real defect found on the way is fixed in its own change.
+- Ask how the repository already handles this before deciding how to build it.
+- Quality, security and simplicity before speed. No option, parameter or helper without a present caller.
+- Never write "works" about something you did not run. Tell the owner, unasked, when a review by a different model family is worth it.
+
+## The window and the machine
+- At about half the context window, refresh the hand-off file; at about three-quarters, write one a fresh session could start from; then carry on. With no reliable reading of the window, do not guess: refresh the file at every check-in.
+- If a subagent dies, restart it; do not take over its work. Keep test output and diffs short in your own context.
+- Run only as many builders and heavy jobs (full test suite, cold build, simulator) as the limits set for this run allow. While building, run only the tests for what changed.
+- Look at free disk before starting agents, against the two working levels the main session chose for this run and wrote in the hand-off file: at the first, stop and clean up; at the second, start no new work until space is recovered. They are a judgement for this run, revisited at each reading, not a fixed gate. Clean only what you made, by state (merged, clean), never by age.
+- Stop every background job you started before you report.
