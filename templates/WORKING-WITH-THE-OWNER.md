@@ -34,7 +34,7 @@ Lines about the hand-off file, the waiting file and writing to the owner are for
 - The session the owner talks to plans, briefs and judges. It hands reading and building to subagents and keeps their conclusions.
 - Use the smallest model that does the job well. Use the strongest for design, anything hard to undo, and reviews of those.
 - Nobody judges their own work. A fresh agent that did not build it tries to break it by running it. A report is a claim: rerun the check yourself.
-- Touch only what the task needs. A real defect found on the way is fixed in its own change.
+- Touch only what the task needs. A defect found on the way that is not the task is recorded (in the hand-off file's list of what could start next, or in the waiting file if it needs the owner) and work carries on, unless it blocks the task or is unsafe to leave.
 - Ask how the repository already handles this before deciding how to build it.
 - Quality, security and simplicity before speed. No option, parameter or helper without a present caller.
 - Never write "works" about something you did not run. Tell the owner, unasked, when a review by a different model family is worth it.

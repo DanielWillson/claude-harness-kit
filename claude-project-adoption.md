@@ -120,7 +120,8 @@ The rest arrives when a real event calls for it, not as one large change:
   it exists.
 - The first real credential brings `REFERENCE.md`, "Secrets". A second committer brings branch protection,
   CODEOWNERS and the audit in CI (`REFERENCE.md`, "Git and GitHub").
-- Work is handed over with `templates/BRIEF.md` and reported with evidence levels, as in the kickoff.
+- Work is handed over with the brief and reported with evidence levels, as in the kickoff. Copy
+  `templates/BRIEF.md` unchanged to the repository root the first time, so later sessions can read it.
 - Parallel, unattended and long-running work come last. The kickoff's sections on them ("Unattended
   running", "Long runs", "Parallel work", "Machine load") apply unchanged.
 

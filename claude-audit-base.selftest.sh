@@ -4,7 +4,8 @@
 #   2. A rule the action-risk table says is gated, but which sits under "allow" or is missing, FAILS.
 #   3. The exit code is the result: 1 on any FAIL, 0 when there are only warnings.
 #   4. The contract file's "Harness seeded from" line: absent is a note, unfilled WARNS, filled passes.
-#   5. Pre-authorisations: only an exact, dated, parseable one passes; a left-behind allow entry FAILS.
+#   5. Pre-authorisations: only an exact, dated, parseable one that no ask or deny rule matches passes;
+#      a raw git push and a left-behind allow entry FAIL.
 #   6. A rule, a secret-looking file or a source directory that is not there is never reported as fine.
 # Everything here is fake. No network, no real credentials.
 set -uo pipefail
@@ -66,7 +67,7 @@ pa() {  # pa <line to append to the contract> <extra allow entries, JSON> ; sets
     out="$(AUDIT_SKIP_SCA=1 bash scripts/audit.sh 2>&1)"; rc=$?
 }
 pa 'Pre-authorised until 2099-01-01: `Bash(python3 tool.py enter november.csv)` — November only' '"Bash(python3 tool.py enter november.csv)"'
-printf '%s' "$out" | grep -q '✓  pre-authorised until 2099-01-01, exact and wired' && [ "$rc" -eq 0 ] && ok "an exact, unexpired, wired pre-authorisation passes" || bad "a valid pre-authorisation did not pass (rc $rc)"
+printf '%s' "$out" | grep -q '✓  pre-authorised until 2099-01-01, exact, under allow and matched by no ask or deny rule' && [ "$rc" -eq 0 ] && ok "an exact, unexpired, wired pre-authorisation passes" || bad "a valid pre-authorisation did not pass (rc $rc)"
 pa 'Pre-authorised until 2099-01-01: `Bash(python3 tool.py enter november.csv)` — November only' ''
 printf '%s' "$out" | grep -q '⚠  pre-authorised action is not under allow' && [ "$rc" -eq 0 ] && ok "an unwired pre-authorisation warns" || bad "an unwired pre-authorisation did not warn (rc $rc)"
 pa 'Pre-authorised until 2099-01-01: `Bash(python3 tool.py enter *)` — anything' '"Bash(python3 tool.py enter *)"'
@@ -80,15 +81,30 @@ pa 'Pre-authorised until 2020-01-01: Bash(python3 tool.py enter *) — anything'
 printf '%s' "$out" | grep -q '✗  pre-authorisation line is not in the exact form' && [ "$rc" -eq 1 ] && ok "a pre-authorisation line the audit cannot parse FAILS" || bad "an unparseable pre-authorisation line was not failed (rc $rc)"
 pa 'Pre-authorised until 2099-13-45: `Bash(python3 tool.py enter november.csv)` — November only' '"Bash(python3 tool.py enter november.csv)"'
 printf '%s' "$out" | grep -q '✗  pre-authorisation has a date that is not a real date' && [ "$rc" -eq 1 ] && ok "a pre-authorisation with an impossible date FAILS" || bad "an impossible date was not failed (rc $rc)"
-# An allow entry that an ask rule also covers, left behind with no dated line, FAILS; with its line it passes.
+# An allow entry that an ask rule also covers, left behind with no dated line, FAILS.
 cp CLAUDE.md.keep CLAUDE.md
 printf '{"permissions":{"allow":["Bash(send-mail --to list.txt)"],%s}}' "$BASE_SETTINGS" > .claude/settings.json
 out="$(AUDIT_SKIP_SCA=1 bash scripts/audit.sh 2>&1)"; rc=$?
 printf '%s' "$out" | grep -q '✗  allow entry that an ask rule also covers.*send-mail --to list.txt' && [ "$rc" -eq 1 ] && ok "a left-behind allow entry under an ask rule FAILS" || bad "a left-behind allow entry was not failed (rc $rc)"
+
+# Since 2026-12-20: deny, then ask, then allow, first match decides, so an exact allow beside a matching
+# ask still prompts. Each case below passed on the script before that date.
 pa 'Pre-authorised until 2099-01-01: `Bash(send-mail --to list.txt)` — the one list' '"Bash(send-mail --to list.txt)"'
-printf '%s' "$out" | grep -q 'allow entry that an ask rule also covers' && bad "a dated pre-authorisation was reported as left behind" || ok "the same allow entry with its dated line is not reported"
-[ "$rc" -eq 0 ] && ok "and the audit exits 0 for it" || bad "expected exit 0 for a valid pre-authorisation under an ask rule, got $rc"
-printf '%s' "$out" | grep -q 'note: an ask rule also matches this command' && ok "and it is noted that the ask rule may still prompt" || bad "no note that an ask rule also matches the pre-authorised command"
+printf '%s' "$out" | grep -q '✗  pre-authorised command is also matched by ask Bash(send-mail \*)' && [ "$rc" -eq 1 ] && ok "a pre-authorised command that an ask rule also matches FAILS" || bad "a pre-authorisation under an ask rule was not failed (rc $rc)"
+BASE_SETTINGS_KEEP="$BASE_SETTINGS"
+BASE_SETTINGS='"ask":["Bash(deploy-prod *)","Bash(send-mail *)","Bash(gh pr merge *)","Bash(git push *)"],"deny":["Read(./.env*)","Bash(send-mail --all*)"]'
+pa 'Pre-authorised until 2099-01-01: `Bash(send-mail --all-customers)` — everyone' '"Bash(send-mail --all-customers)"'
+printf '%s' "$out" | grep -q '✗  pre-authorised command is also matched by deny Bash(send-mail --all\*)' && [ "$rc" -eq 1 ] && ok "a pre-authorised command that a deny rule matches FAILS" || bad "a pre-authorisation under a deny rule was not failed (rc $rc)"
+pa 'Pre-authorised until 2099-01-01: `Bash(git push origin agent-run-2099-01)` — the run'"'"'s own branch' '"Bash(git push origin agent-run-2099-01)"'
+printf '%s' "$out" | grep -q '✗  pre-authorisation names a raw git push.*push-run-branch.py' && [ "$rc" -eq 1 ] && ok "a pre-authorised raw git push FAILS and points at the push tool" || bad "a raw git push pre-authorisation was not failed (rc $rc)"
+pa 'Pre-authorised until 2099-01-01: `Bash(git push --force origin agent-run)` — the run' '"Bash(git push --force origin agent-run)"'
+printf '%s' "$out" | grep -q '✗  pre-authorisation names a raw git push.*push-run-branch.py' && [ "$rc" -eq 1 ] && ok "a pre-authorised forced push FAILS and points at the push tool" || bad "a forced push pre-authorisation was not failed that way (rc $rc)"
+# The new wiring: the project's own tool, which no ask or deny rule matches, passes; ask on git push stays.
+pa 'Pre-authorised until 2099-01-01: `Bash(python3 scripts/push-run-branch.py)` — the run'"'"'s own branch, named in approvals/push-run-branch.json' '"Bash(python3 scripts/push-run-branch.py)"'
+printf '%s' "$out" | grep -q '✓  pre-authorised until 2099-01-01, exact, under allow and matched by no ask or deny rule: Bash(python3 scripts/push-run-branch.py)' && [ "$rc" -eq 0 ] && ok "the push tool, with ask on git push kept, passes" || bad "the push tool wiring did not pass (rc $rc)"
+pa 'Pre-authorised until 2099-01-01: `Bash(git push origin *)` — any branch' '"Bash(git push origin *)"'
+printf '%s' "$out" | grep -q '✗  pre-authorisation contains a wildcard' && [ "$rc" -eq 1 ] && ok "a wildcard push FAILS" || bad "a wildcard push was not failed (rc $rc)"
+BASE_SETTINGS="$BASE_SETTINGS_KEEP"
 
 # A table rule that is only PART of a real entry is not wired: `Bash(gitpush *)` is not `Bash(git push *)`.
 printf '# Fixture\n\n## Action-risk gates <!-- action-risk -->\n| push | `Bash(gitpush *)` |\n\n## Next\n' > CLAUDE.md

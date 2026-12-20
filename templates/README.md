@@ -37,6 +37,19 @@ wall test and the canaries in "Machine-level safety" and the push-path test in "
 | `pretool_guard.py` | `<repo>/hooks/pretool_guard.py` | Optional. Only for a project that handles credentials. Its settings entry needs `"onFailure": "block"`. Its own canary is `kit-canary-guard --probe`, which no deny rule names. See "Hooks and guards". |
 | `pretool_guard.selftest.sh` | `<repo>/hooks/pretool_guard.selftest.sh` | Run with `bash hooks/pretool_guard.selftest.sh`; wire it into CI. |
 
+## Pre-authorised actions
+
+| File | Goes to | Notes |
+|---|---|---|
+| `preauthorised-action-example.py` | `<repo>/scripts/`, renamed, only when the owner will pre-authorise an action | The pattern for a tool safe to pre-authorise: it enforces the exact input, a cap, an end date and its own digest, and skips what is already done. Replace its marked stand-in. Allowed by its exact command, which no `ask` or `deny` rule may match. See "Pre-authorised actions". |
+| `preauthorised-action-example.selftest.sh` | beside the copy | Run with `bash <selftest> <tool>`; adapt it to the real action and wire it into CI. |
+| `push-run-branch.py` | `<repo>/scripts/push-run-branch.py`, only when the owner will let a run push its own branch | No arguments. Pushes exactly the branch named in the owner's `approvals/push-run-branch.json`, never forced, never the default branch. Allowed as `Bash(python3 scripts/push-run-branch.py)`; the `ask` on `Bash(git push *)` stays. |
+| `push-run-branch.selftest.sh` | beside the copy | Run with `bash <selftest> <tool>`; it uses a local bare repository as the remote. |
+
+The approval files go in `approvals/` at the root of the main checkout, written by the owner and denied
+to the agent (`Edit` and `Write` denies and `sandbox.filesystem.denyWrite`; the fragment is in
+"Pre-authorised actions").
+
 ## CI
 
 | File | Goes to | Notes |
@@ -47,7 +60,7 @@ wall test and the canaries in "Machine-level safety" and the push-path test in "
 
 | File | Goes to | Notes |
 |---|---|---|
-| `BRIEF.md` | Used from the kit; not copied | The brief: a check written first by a different session from the builder, frozen during the run. See "Checks, audit and CI". |
+| `BRIEF.md` | `<repo>/BRIEF.md`, copied unchanged at setup | The brief: a check written first by a different session from the builder, frozen during the run. Copied so later sessions can read it. See "Checks, audit and CI". |
 | `CLAUDE.md` | `<repo>/CLAUDE.md` | The starter contract file for a project. See "Wiki and knowledge". |
 | `WORKING-WITH-THE-OWNER.md` | `<repo>/WORKING-WITH-THE-OWNER.md` | How agents write to the owner, keep going, keep records and check work. The project's `CLAUDE.md` pulls it in with one line, `@WORKING-WITH-THE-OWNER.md`. Fill in who the owner is. |
 | `review-page/review.py` | Used from the kit; not copied | Renders Markdown into one HTML page for the owner's review. `review-page/template.html` is its page template and `review-page/selftest.sh` its self-test. |

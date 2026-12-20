@@ -215,6 +215,7 @@ database or a deploy pipeline also adds the items marked "if".
    the `@WORKING-WITH-THE-OWNER.md` line in `CLAUDE.md` pulls it in (it becomes the project's own file).
    Confirm it is loaded: ask a fresh session and a helper what the first rule under "Keep going" is.
    Before a line is removed from either file, the removal is tested on the weakest model that reads it.
+   Copy `templates/BRIEF.md` to the repository root unchanged, so later sessions can read it.
 2. **The audit.** Copy `claude-audit-base.sh` to `scripts/audit.sh`. Point its TOOLING section at the real
    lint, test and build commands. Run it as `bash scripts/audit.sh`: exit 0 means nothing failed (warnings
    are printed and do not fail), exit 1 means a failure, and the last lines carry a `RESULT:` line. A
@@ -230,8 +231,8 @@ database or a deploy pipeline also adds the items marked "if".
 5. **If someone else commits** (answer 3): copy `templates/ci-audit.yml` to `.github/workflows/audit.yml`.
    The job fails on the audit's exit code, and also if the audit never printed its `RESULT:` line; warnings
    do not fail it. Add the secret commit hook (`REFERENCE.md`, "Hooks and guards").
-6. **If the project holds a real credential:** `REFERENCE.md`, "Secrets", the secret commit hook, and the
-   optional guard `templates/pretool_guard.py` under "Hooks and guards".
+6. **If the project holds a real credential:** `REFERENCE.md`, "Secrets", including its optional sandbox
+   block on reading the secrets file; the secret commit hook and the optional guard, "Hooks and guards".
 7. **If the agent can touch anything that would have to be recovered** (a server, a database, a deploy,
    a published page, someone's inbox): copy `RUNBOOK.md` and fill in the specifics. If it uses tools that
    reach outside the repository, copy `TOOL_INVENTORY.md`, one row per tool.
@@ -249,13 +250,14 @@ to watch it.
 
 ## Handing work over: the brief
 
-Whenever a fix, a feature or a correction is handed to an agent, use `templates/BRIEF.md`. A check is
+Whenever a fix, a feature or a correction is handed to an agent, use the project's `BRIEF.md`. A check is
 written first, by a different session from the one that builds, from the complaint in the words of the
 person who has the problem (for a new feature, from the owner's own line saying what it must do, word
 for word). The check must fail now, for that reason. The builder gets the check frozen:
 it may not edit, move, skip or weaken it. A builder that thinks the check is wrong says so and proposes a
 change for the next run. On finding something unsafe, stop at once and report. A bug brief carries evidence
-and no theories (see "Long runs").
+and no theories (see "Long runs"). Before work that mirrors, extends or switches on existing code, a fresh
+agent that will not build reads that code and the stored data it acts on for faults; the builder gets its report.
 
 ## Reporting
 
@@ -290,16 +292,19 @@ restart; two sessions stopped on purpose). Not tried: a crash in the middle of a
 - **Interrupted actions outside git.** Before repeating an action that may already have happened outside
   git (a production write, a send, a deploy), find out whether it happened. If that cannot be established
   and repeating could do harm, stop.
-- **Pre-authorised actions.** A prompt stalls a run nobody is watching. An action outside git that the
-  owner wants done while away is pre-authorised by the owner, in writing and before the run: the exact
-  command, what it may act on, a limit the tool enforces across runs, and an end date. It covers the tool
-  and its input as the owner approved them: once either is edited it no longer applies. It never covers a
-  wildcard or a change to your own permissions. Never pre-authorise for yourself, and never reorder work
-  to get round an `ask` rule. See `REFERENCE.md`, "Unattended running and reporting".
+- **Pre-authorised actions.** A prompt stalls a run nobody is watching, and an `ask` rule prompts even
+  when a more specific `allow` matches. So an action outside git that the owner wants done while away runs
+  through the project's own tool: a command no `ask` or `deny` rule matches, with an exact `allow` entry.
+  The tool enforces the exact input, a cap across runs and the end date, and refuses without an approval
+  file the owner wrote (`templates/preauthorised-action-example.py`; for the run's branch,
+  `templates/push-run-branch.py`). Editing the tool or its input ends it. Never pre-authorise for
+  yourself, and never reorder work to get round an `ask` rule. See `REFERENCE.md`, "Pre-authorised actions".
 - An unattended run commits in its own worktree, never in the owner's working tree.
 - Before the run, with the owner present: install dependencies, list expected hosts in
   `sandbox.network.allowedDomains`, confirm every command the run will use is allowed, and dry-run the
-  exact launch action, because the first use of a tool can prompt and stall the run at step one.
+  exact launch action, because the first use of a tool can prompt and stall the run at step one. Before a
+  long run, also rehearse: stop it on purpose in its first minutes and have a fresh session resume from the
+  hand-off file alone. The long run starts only if that works.
 - For work longer than one session or one context window, see "Long runs" below.
 
 ## Long runs

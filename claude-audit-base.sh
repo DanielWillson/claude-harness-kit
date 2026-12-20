@@ -461,6 +461,9 @@ fi
 #   - a date that is not a real date (the comparison is on text, so 2026-13-45 never expired);
 #   - an allow entry that an ask rule also matches, with no dated line: what is left behind when the
 #     line is deleted and the allow entry is not.
+# Since 2026-12-20 a pre-authorised command must be one that no ask or deny rule matches: rules are
+# evaluated deny, then ask, then allow, and the first match decides, so an exact allow beside a
+# broader ask still prompts. Such a line FAILS, and so does a raw `git push` (use push-run-branch.py).
 # What this still cannot do: revoke anything. It reports on the next run of the audit, not on the date.
 pa_live=""
 if [ -n "$CONTRACT_MD" ] && [ -f "$CONTRACT_MD" ]; then
@@ -478,21 +481,24 @@ if [ -n "$CONTRACT_MD" ] && [ -f "$CONTRACT_MD" ]; then
             if ! python3 -c 'import datetime,sys; datetime.date(*map(int, sys.argv[1].split("-")))' "$pa_date" 2>/dev/null; then
                 fail "pre-authorisation has a date that is not a real date ($pa_date), so it can never expire: $pa_rule"
             elif [ "$pa_date" \< "$pa_today" ]; then
-                fail "pre-authorisation expired on $pa_date and is still listed: $pa_rule — remove the line from $CONTRACT_NAME and the allow entry from .claude/settings.json"
+                fail "pre-authorisation expired on $pa_date and is still listed: $pa_rule — remove the line from $CONTRACT_NAME, and the owner removes the approval file"
             elif printf '%s' "$pa_rule" | grep -q '\*'; then
                 fail "pre-authorisation contains a wildcard: $pa_rule — it must be one exact command"
-            elif [ -f "$ar_settings" ] && perm_is "$ar_settings" allow "$pa_rule"; then
-                pass "pre-authorised until $pa_date, exact and wired under allow: $pa_rule"
-                pa_live="$pa_live
-$pa_rule"
-                # ask is evaluated before allow (REFERENCE.md, "Layers, weakest to strongest"), so an ask rule
-                # that also matches may still prompt and stall the run. Untested either way: say so.
-                python3 -c '
+            elif printf '%s' "$pa_rule" | grep -qE '^Bash\([[:space:]]*git[[:space:]]+push([[:space:]]|\))'; then
+                fail "pre-authorisation names a raw git push: $pa_rule — the ask rule on git push would prompt; pre-authorise \`Bash(python3 scripts/push-run-branch.py)\` with its approval file instead (REFERENCE.md, 'Pre-authorised actions')"
+            elif [ -f "$ar_settings" ] && pa_hit=$(python3 -c '
 import fnmatch, json, sys
 n = lambda s: " ".join(str(s).split())
 p = json.load(open(sys.argv[1])).get("permissions", {})
-sys.exit(0 if any(fnmatch.fnmatchcase(n(sys.argv[2]), n(a)) for a in p.get("ask", [])) else 1)' "$ar_settings" "$pa_rule" 2>/dev/null \
-                    && echo "  ·  note: an ask rule also matches this command, and ask is evaluated before allow, so it may still prompt — run it once with the owner present before relying on it"
+hits = [k + " " + n(r) for k in ("deny", "ask") for r in p.get(k, []) if fnmatch.fnmatchcase(n(sys.argv[2]), n(r))]
+print("; ".join(hits)); sys.exit(0 if hits else 1)' "$ar_settings" "$pa_rule" 2>/dev/null); then
+                # deny, then ask, then allow: the first match decides, so a matching ask prompts and a matching
+                # deny refuses, whatever the allow entry says (REFERENCE.md, "Layers, weakest to strongest").
+                fail "pre-authorised command is also matched by $pa_hit in .claude/settings.json, so it would prompt or be refused and the pre-authorisation is void: $pa_rule — pre-authorise the project's own tool, a command no ask or deny rule matches"
+            elif [ -f "$ar_settings" ] && perm_is "$ar_settings" allow "$pa_rule"; then
+                pass "pre-authorised until $pa_date, exact, under allow and matched by no ask or deny rule: $pa_rule"
+                pa_live="$pa_live
+$pa_rule"
             else
                 warn "pre-authorised action is not under allow in .claude/settings.json, so it will still prompt: $pa_rule"
             fi
@@ -512,7 +518,7 @@ for e in p.get("allow", []):
     if n(e) not in live and any(fnmatch.fnmatchcase(n(e), n(a)) for a in p.get("ask", [])):
         print(n(e))' "$ar_settings" "$pa_live" 2>/dev/null || true)
     if [ -n "$pa_orphans" ]; then
-        fail "allow entry that an ask rule also covers, with no dated pre-authorisation line in $CONTRACT_NAME: $(printf '%s' "$pa_orphans" | tr '\n' ' ')— a standing exception nobody is watching. The owner removes it from .claude/settings.json, or records it under 'Pre-authorised for unattended runs' with an end date"
+        fail "allow entry that an ask rule also covers: $(printf '%s' "$pa_orphans" | tr '\n' ' ')— it does nothing (ask is evaluated before allow, so the command still prompts) and reads as a standing exception. The owner removes it from .claude/settings.json; to run an action unattended, pre-authorise the project's own tool (REFERENCE.md, 'Pre-authorised actions')"
     fi
 fi
 

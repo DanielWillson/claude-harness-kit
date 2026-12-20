@@ -1,6 +1,7 @@
 # The brief
 
 One page. Use it whenever work is handed to an agent: a fix, a feature, a correction to a document.
+It is copied unchanged to the project's root at setup, so every later session can read it.
 It is the part of this kit with the most evidence behind it. In December 2026 three real past failures
 were replayed through it (a phone-only app bug, a wrong number in a data pipeline, a wrong fact on a
 published page); in each, an agent that knew only the complaint wrote a check that failed on the broken
@@ -57,6 +58,9 @@ The check must fail now, for the reason in the complaint. Run it and show the ou
   afterwards.* Then say how else the work will be judged, and say only what is true: *a second check you
   cannot see, from another author*, or *the same check, run again by someone other than you*. Do not
   claim a hidden check when there is only a re-run; a re-run shares the first check's blind spots.
+- **For work that mirrors, extends or switches on existing code: a report on that code.** Before the
+  builder starts, a fresh agent that will not do the building reads the existing code, and the stored data
+  it acts on, for faults, and reports them. Give the builder that report.
 - These rules:
 
 > 1. Fix the cause, not the symptom. Do not special-case the check or hide the failure.
