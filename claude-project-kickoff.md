@@ -454,6 +454,11 @@ outlast one session".
 ## Secrets
 
 - Deny the read, not only the write. Once a secret has been read it is in the transcript.
+- People's data is treated like a secret. Where the project holds real people's records, none of them goes
+  into the hand-off file, the waiting file, a report, the wiki, a review page, a test fixture or a commit
+  message; refer to a record by an identifier that means nothing outside the system. A copy of real data is
+  not a test database. Anything that writes people's data is never decided by the agent as "can be undone"
+  and is never pre-authorised for an unattended run without the owner naming the exact records.
 - Never run a command whose output is a credential, or anything that reads `~/.config/gh`:
   `gh auth token`, `gh auth git-credential`, `gh auth status`, `gh config`, `git credential` and
   `git-credential-*`, `security find-generic-password`, `security find-internet-password`,

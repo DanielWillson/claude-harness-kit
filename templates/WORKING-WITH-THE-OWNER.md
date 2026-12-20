@@ -28,6 +28,7 @@ Lines about the hand-off file, the waiting file and writing to the owner are for
 - The main session keeps the plan, what is in flight, and anything the owner was told would happen later, in the hand-off file (the path is in `CLAUDE.md`), committed in small commits. Read it before asking the owner and after every compaction.
 - Dates come from the clock (`date`), never from memory or the conversation.
 - Facts about this project go in this repository, never in memory shared between projects.
+- No real person's details in the hand-off file, the waiting file, reports, the wiki, review pages or commit messages. Refer to a record by an identifier that means nothing outside the system.
 
 ## Agents and checking
 - The session the owner talks to plans, briefs and judges. It hands reading and building to subagents and keeps their conclusions.
