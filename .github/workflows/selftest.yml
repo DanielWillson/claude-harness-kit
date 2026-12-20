@@ -90,3 +90,7 @@ jobs:
       - name: Pre-authorised action example self-test (refuses what was not approved; safe to repeat; resumes)
         shell: bash
         run: bash templates/preauthorised-action-example.selftest.sh templates/preauthorised-action-example.py
+
+      - name: Push-run-branch self-test (one approved branch, never forced, never the default; against a local bare remote)
+        shell: bash
+        run: bash templates/push-run-branch.selftest.sh templates/push-run-branch.py
