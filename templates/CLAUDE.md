@@ -45,6 +45,14 @@ the table must appear word for word under `ask` or `deny` in `.claude/settings.j
 - "Fixed" is said only of what was seen working on the intended target, starting from the state it failed in. Short of that, say how far it got: merged, delivered, opened by an agent on the target.
 - Stages of done here: <this project's own stages if they differ, for example a phone build or a published page; otherwise delete>.
 - Strongest-tier areas: <one line naming where a mistake is hard to undo here, for example saved data formats, sign-in, money>.
+- Review: a change in a strongest-tier area, a first build of something new, privacy, deleting data or low-level platform code gets a separate review; a small fix goes build, self-check, automated check.
+
+## Checks in an emergency
+The owner's lists, made before any emergency. `scripts/audit.sh` warns while a skip is in force and fails once its date has passed.
+- May be skipped for a while: <checks, by the names used here, for example `full end-to-end suite`>.
+- Never skipped: `secret scan`, `tests for what changed`, <the checks on the strongest-tier areas>.
+- A skip is one line, removed when the check is back; moving the date is the owner's decision:
+  Skipped until YYYY-MM-DD: `<check>` — <why>; restore: <what brings it back>.
 
 ## Evidence levels (every report: what changed, what it ran on, one level, what it does not cover)
 - MEASURED: observed on the real thing (the device, production data, the published page).
