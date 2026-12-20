@@ -292,8 +292,10 @@ For a run that outlasts one session or one context window. The detail, the order
 where these rules come from are in `REFERENCE.md`, "Runs that outlast one session". They have not been
 exercised with this kit.
 
-- **The hand-off file.** One file in the repository, outside the conversation, at the path named in
-  `CLAUDE.md` (the template suggests `HANDOFF.md`). The main session alone writes it and commits it on the
+- **The hand-off file.** Create it before the first piece of work, even when the owner's list puts other
+  things first: a run stopped in its first minutes is the one with nothing else to resume from. One file
+  in the repository, outside the conversation, at the path named in `CLAUDE.md` (the template suggests
+  `HANDOFF.md`). The main session alone writes it and commits it on the
   run's branch in small commits; helpers report to the main session and do not edit it. It holds what is
   in flight, what is blocked on what, what the owner was told and promised, the limits set for this run,
   what could start next and what each waits on, and the exact next step. Anything said to the owner as

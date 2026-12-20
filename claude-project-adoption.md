@@ -116,6 +116,13 @@ list back.
 
 ## When the kit has moved on
 
+If the owner has asked for other work in the same breath, and it will outlast one session, do two things
+before that work and before the rest of this section: create the hand-off file, and copy
+`templates/WORKING-WITH-THE-OWNER.md` into the project with its `@` line in `CLAUDE.md` (kickoff, "Long
+runs"). They take minutes, and without them an interrupted run has nothing to resume from. In a trial, two
+sessions in a row were stopped with no hand-off file because bringing the project up to date was last on
+the owner's list.
+
 Only when the owner asks; never on a schedule. Compare the kit as it is now with the commit recorded in
 the "Harness seeded from" line of `CLAUDE.md` (`git -C <kit directory> log <that commit>..HEAD`). For each
 change, judge whether it fits this repository, and propose: what to take, what to skip and why. Nothing is
