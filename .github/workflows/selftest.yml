@@ -86,3 +86,7 @@ jobs:
       - name: Review-page self-test (nothing preselected; unanswered stays open; self-contained)
         shell: bash
         run: bash templates/review-page/selftest.sh
+
+      - name: Pre-authorised action example self-test (refuses what was not approved; safe to repeat; resumes)
+        shell: bash
+        run: bash templates/preauthorised-action-example.selftest.sh templates/preauthorised-action-example.py
