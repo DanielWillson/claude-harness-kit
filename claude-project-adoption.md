@@ -41,7 +41,10 @@ the owner alone knows, each with your recommended default where one exists:
 
 Write the proposal: the gaps; what would be added or changed, in what order and why; what will not be
 done (the existing checks that stay, the kit parts this project does not need); and the risk each change
-carries to current behaviour. Have a fresh session attack it, then put it to the owner. Render it with
+carries to current behaviour. Have a fresh session attack it, then put it to the owner. The owner reads
+one or two screens: what is wrong today that matters, what you would do, and the decisions, each able to be
+answered without the rest. The inventory, the comparisons and the method go in files the page links to,
+not in the page. A decision the owner cannot answer from its own paragraph is not ready to ask. Render it with
 `python3 templates/review-page/review.py PROPOSAL.md -o proposal.review.html` if it holds decisions for
 the owner. Edits begin after a yes. No answer is not a yes: what changes in a working repository is the
 owner's choice. Once it is approved, kickoff rule 5 applies inside it: a choice that can be undone you
@@ -62,6 +65,11 @@ adding. Do these before the proposal, and put their results in it.
   the hard rules and what enforces them, what needs the owner, how to run and test, and a table of
   "before doing X, read Y". Everything else goes under stable headings read one at a time. Remove real
   people's and accounts' details on the way. List anything dropped, and why, at the end.
+  A rule on a page an agent must choose to open is weaker than one it is handed, so prefer moves the
+  tool makes for it: a file in `.claude/rules/` with `paths:` at its top is loaded when a session reads
+  or edits a matching file, which suits rules about one part of the code (check the current Claude Code
+  documentation for how subagents and worktrees load them, and test that it loads). Rules with no such
+  moment stay. And stop the growth: every new line names what enforces it or the line it replaces.
 - **Test it with questions.** Write about twenty questions from the repository's own incidents, each with
   the right answer and where it is written. Have a weaker model answer them from the old contract and
   from the new one, and have a third agent grade both without knowing which is which. A wrong answer
@@ -72,6 +80,11 @@ adding. Do these before the proposal, and put their results in it.
 The repository's settings are the same as for a new project and are not optional: kickoff Steps 0, 2 and
 3 (the machine-level rules, the committed `.claude/settings.json` with its secret denies and `ask` rules
 on push and merge, and the choice of who may merge). Two things differ here:
+
+- **Find out which settings are really in force.** Compare the contract's list of gated commands with
+  the settings file by script, and try each gate with a harmless form of the command. In the desktop app
+  a session in a worktree reads the main checkout's settings: check that checkout is current
+  (`REFERENCE.md`, "Changing settings").
 
 - **A secret already tracked in git is an incident, handled before anything else.** If it may still be
   usable, tell the owner at once to revoke or rotate it (their step, and the first one). Add the file to

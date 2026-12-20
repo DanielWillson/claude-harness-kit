@@ -60,7 +60,9 @@ The check must fail now, for the reason in the complaint. Run it and show the ou
   claim a hidden check when there is only a re-run; a re-run shares the first check's blind spots.
 - **For work that mirrors, extends or switches on existing code: a report on that code.** Before the
   builder starts, a fresh agent that will not do the building reads the existing code, and the stored data
-  it acts on, for faults, and reports them. Give the builder that report.
+  it acts on, for faults, and reports them. Give the builder that report. Where no agent can see the
+  real stored data, the reader works out what each earlier version of the writing code would have stored
+  (from git history and fixtures) and says so; where a real record is needed, the owner supplies one.
 - These rules:
 
 > 1. Fix the cause, not the symptom. Do not special-case the check or hide the failure.
