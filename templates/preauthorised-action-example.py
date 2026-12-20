@@ -21,6 +21,14 @@ are not the only things standing between the agent and the action:
 The approval file is written by the owner. `--print-approval` prints the JSON for the owner
 to review and save themselves; this tool never writes it.
 
+Wiring (REFERENCE.md, "Pre-authorised actions"). Claude Code evaluates deny, then ask, then allow,
+and the first match decides, so an allow entry beside a broader ask rule still prompts. The tool's
+command must therefore be one that no ask or deny rule matches, allowed exactly, for example
+`Bash(python3 scripts/ledger-entry.py --approval approvals/ledger-entry.json input/ledger-entry.csv)`.
+The ask rules stay on the raw service commands. The allow entry may be permanent: the approval file,
+kept in approvals/ where the agent cannot write (deny Edit/Write and sandbox denyWrite), is what the
+owner grants and withdraws, and without it the tool refuses.
+
   python3 preauthorised-action-example.py --print-approval INPUT --until YYYY-MM-DD --target LEDGER
           [--max-count N] [--max-total X]
   python3 preauthorised-action-example.py --approval APPROVAL.json INPUT [--dry-run]

@@ -31,7 +31,7 @@ names them.
 | The repository's settings | `templates/project.settings.json` |
 | Writing the project's contract | `templates/CLAUDE.md` |
 | Handing a fix, feature or correction to an agent | `templates/BRIEF.md`, copied unchanged to the project root |
-| The owner pre-authorises an action for an unattended run | `templates/preauthorised-action-example.py`, adapted into `scripts/` |
+| The owner pre-authorises an action for an unattended run | `templates/preauthorised-action-example.py`, adapted into `scripts/`; `templates/push-run-branch.py` for the run's branch |
 | A document the owner must review or decide on | `templates/review-page/review.py` |
 | The audit | `claude-audit-base.sh`, copied to `scripts/audit.sh` |
 | The wiki | `llm-wiki-kickoff.md`; `claude-wiki-base.py`, copied to `wiki/wiki.py` |

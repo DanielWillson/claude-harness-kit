@@ -29,7 +29,7 @@ the table must appear word for word under `ask` or `deny` in `.claude/settings.j
 - A denied action that touches credentials is reported, never rephrased or routed around. Never print a secret or test with a real one.
 
 ## Pre-authorised for unattended runs
-- None. <Only the owner adds one, in this form: Pre-authorised until YYYY-MM-DD: `Bash(<exact command, no wildcard>)` — <what it may act on; the limit the tool enforces>. Remove it when the run is over.>
+- None. <Only the owner adds one, in this form: Pre-authorised until YYYY-MM-DD: `Bash(python3 scripts/<tool>.py <exact arguments, no wildcard>)` — <what it may act on; the approval file under approvals/ that the tool checks>. The command is the project's own tool, which no ask or deny rule may match, under allow; the tool refuses without the owner's approval file. For the run's branch: `Bash(python3 scripts/push-run-branch.py)`. Remove the line when the run is over; the owner removes the approval file.>
 
 ## How we build here
 - Small logical commits with real messages, staging named paths; nothing commits automatically; report work left uncommitted. Branch once anyone else shares the repository. A push is a separate, explicit gate.

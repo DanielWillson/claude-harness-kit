@@ -47,7 +47,7 @@ Templates, copied into a project:
 | `templates/CLAUDE.md` | `CLAUDE.md` |
 | `templates/WORKING-WITH-THE-OWNER.md` | `WORKING-WITH-THE-OWNER.md` at the repository root, pulled into `CLAUDE.md` by one `@` line: how agents write to the owner, keep going, keep records and use the machine |
 | `templates/BRIEF.md` | `BRIEF.md` at the repository root, unchanged: used whenever work is handed to an agent |
-| `templates/preauthorised-action-example.py` | a project's own tool, adapted, when the owner pre-authorises an action for an unattended run |
+| `templates/preauthorised-action-example.py`, `templates/push-run-branch.py` | a project's own tools in `scripts/`, when the owner pre-authorises an action, or pushing the run's branch, for an unattended run |
 | `templates/ci-audit.yml` | `.github/workflows/audit.yml` |
 | `templates/pretool_guard.py` and its self-test | `hooks/`, only for a project that handles credentials |
 | `templates/review-page/review.py` | run from the kit, to render a document for the owner's review |

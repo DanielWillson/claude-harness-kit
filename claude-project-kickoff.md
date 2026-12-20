@@ -292,13 +292,13 @@ restart; two sessions stopped on purpose). Not tried: a crash in the middle of a
 - **Interrupted actions outside git.** Before repeating an action that may already have happened outside
   git (a production write, a send, a deploy), find out whether it happened. If that cannot be established
   and repeating could do harm, stop.
-- **Pre-authorised actions.** A prompt stalls a run nobody is watching. An action outside git that the
-  owner wants done while away is pre-authorised by the owner, in writing and before the run, and only for
-  a tool that itself enforces the exact input, a cap across runs and the end date; a line in `CLAUDE.md`
-  plus an `allow` entry is not enough (the pattern: `templates/preauthorised-action-example.py`). The one
-  other case is a push of one named branch, never forced, never the default branch. Editing the tool or
-  its input ends it. It never covers a wildcard or a change to your own permissions. Never pre-authorise
-  for yourself, and never reorder work to get round an `ask` rule. See `REFERENCE.md`, "Pre-authorised actions".
+- **Pre-authorised actions.** A prompt stalls a run nobody is watching, and an `ask` rule prompts even
+  when a more specific `allow` matches. So an action outside git that the owner wants done while away runs
+  through the project's own tool: a command no `ask` or `deny` rule matches, with an exact `allow` entry.
+  The tool enforces the exact input, a cap across runs and the end date, and refuses without an approval
+  file the owner wrote (`templates/preauthorised-action-example.py`; for the run's branch,
+  `templates/push-run-branch.py`). Editing the tool or its input ends it. Never pre-authorise for
+  yourself, and never reorder work to get round an `ask` rule. See `REFERENCE.md`, "Pre-authorised actions".
 - An unattended run commits in its own worktree, never in the owner's working tree.
 - Before the run, with the owner present: install dependencies, list expected hosts in
   `sandbox.network.allowedDomains`, confirm every command the run will use is allowed, and dry-run the
