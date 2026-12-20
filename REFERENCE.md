@@ -495,6 +495,8 @@ An `ask` rule on an action outside git is a prompt, and an unattended run has no
 ### Runs that outlast one session
 The short form is in the kickoff, "Long runs" and "Machine load". Most of these rules come from one project's long runs, whose own notes show what held and what lapsed; some come from the owner's other repositories, and the machine limits are the owner's decision of December 2026. Two short trials in December 2026 used the hand-off file, the waiting file, decide-and-record and the run's limits, across a planned restart and two deliberate stops. Nothing else here has been tested with this kit, and where a rule names a means (the recurring prompt, the reading of the context window), that means has not been exercised either. The kit starts nothing by itself: if the session and its recurring prompt both stop, the run stays stopped until a person starts a session. Describe such a run to the owner as one that can be resumed, not one that resumes.
 
+Progress is read from commits, not from a line in the hand-off file. In two trials with this kit the file was created first and its plan was sound, but its "in flight" line was about two minutes out of date when the session was stopped; the resuming session recovered because it checked the commit history and the real system before acting. So: the plan is numbered steps in the file; each step is committed before the next; the next step is the first one with no commit; and a resuming session confirms against the real system before it repeats anything.
+
 **The first hour, with the owner present**
 1. Create the hand-off file and the waiting file and name them in `CLAUDE.md`.
 2. Run `python3 scripts/machine-state.py`, set the run's four limits and write them down ("Machine limits").
