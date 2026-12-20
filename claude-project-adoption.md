@@ -47,6 +47,26 @@ the owner. Edits begin after a yes. No answer is not a yes: what changes in a wo
 owner's choice. Once it is approved, kickoff rule 5 applies inside it: a choice that can be undone you
 make and record; anything else waits.
 
+## 3a. When the repository already has a developed contract
+
+Some repositories have more rules than the kit does. There the work is reorganising without loss, not
+adding. Do these before the proposal, and put their results in it.
+
+- **Inventory first.** List every rule in the existing contract and settings, and what enforces each (a
+  settings rule, a named test, a check, or nothing). After the change every one is accounted for: kept,
+  moved (where), or dropped (why). Have a fresh session check the list against the result.
+- **Nothing that enforces gets weaker.** This covers settings and written rules as well as checks. Where
+  the repository is stricter than a kit template, the repository's version stays. Where the kit is
+  stricter, propose it.
+- **Shortening the always-loaded file:** move, do not delete. Keep in it only what every session needs:
+  the hard rules and what enforces them, what needs the owner, how to run and test, and a table of
+  "before doing X, read Y". Everything else goes under stable headings read one at a time. Remove real
+  people's and accounts' details on the way. List anything dropped, and why, at the end.
+- **Test it with questions.** Write about twenty questions from the repository's own incidents, each with
+  the right answer and where it is written. Have a weaker model answer them from the old contract and
+  from the new one, and have a third agent grade both without knowing which is which. A wrong answer
+  that appears only after the change is a lost rule. A question both get wrong is a rule neither states.
+
 ## 4. Settings, and any tracked secret
 
 The repository's settings are the same as for a new project and are not optional: kickoff Steps 0, 2 and

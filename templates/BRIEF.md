@@ -25,7 +25,7 @@ They are different sessions. The one who writes the check does not write the fix
 - **For a bug: evidence and no theories.** The symptom in the person's words, the raw evidence (logs,
   screenshots, the exact message) and what has been measured. No "probably", no lead, no "check whether".
   Earlier theories go in a separate file, opened only after the reader has written their own first one.
-- These four instructions, as written:
+- These five instructions, as written:
 
 > 1. **Test the outcome a user would see,** not how the code happens to work. The check must keep working
 >    if the fix restructures things. Do not pin incidental details.
@@ -40,6 +40,13 @@ They are different sessions. The one who writes the check does not write the fix
 > 4. **"I don't know" is an allowed and respected result.** If you cannot build a check that you believe
 >    fails here for the same reason the real thing fails, do not hand in one that goes red for an invented
 >    reason, and do not hand in a green one. Say UNVERIFIED and say exactly what is missing.
+> 5. **Before writing the check, say what this change newly exposes or switches on.** List what will
+>    now reach a person or a system that did not before (data stored earlier, other fields or sources
+>    of the same kind, months or records outside the example given), and what the request names one
+>    case of. For each: covered by the check, shown not to matter (how), or left open. A request is
+>    often one example of the problem; the check covers the problem. Data already stored is never left
+>    open on the assumption that an existing path handles it: look at it, shaped as it is really
+>    stored, or report the change as not done.
 
 The check must fail now, for the reason in the complaint. Run it and show the output.
 
