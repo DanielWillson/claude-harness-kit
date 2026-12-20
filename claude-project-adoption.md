@@ -83,7 +83,8 @@ adding. Do these before the proposal, and put their results in it.
   "before doing X, read Y". Everything else goes under stable headings read one at a time. Remove
   customers' and accounts' details on the way; the owner's own name on dated decisions is the owner's
   choice. List anything dropped, and why, at the end. Read the record of any earlier shortening first.
-  Prove the move by script, not by a reader: every sentence of the old file is present word for word in
+  Prove the move by script, not by a reader (`templates/contract-no-loss.py`, or the repository's own
+  tool where it has one): every sentence of the old file is present word for word in
   the new file or in a page it names, and a test keeps a saved copy of what moved. That a test backs a
   rule is not reason enough to move it: a test catches a change that breaks behaviour, not new code
   written by an agent that never read the rule.
