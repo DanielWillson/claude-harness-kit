@@ -94,3 +94,11 @@ jobs:
       - name: Push-run-branch self-test (one approved branch, never forced, never the default; against a local bare remote)
         shell: bash
         run: bash templates/push-run-branch.selftest.sh templates/push-run-branch.py
+
+      - name: GitHub-level self-test (show, plan and set against a fake gh; a foreign ruleset is never changed)
+        shell: bash
+        run: bash templates/github-level.selftest.sh templates/github-level.py
+
+      - name: Outside-review self-test (refuses secrets and oversize changes; an unavailable reviewer is never a pass; fake reviewer)
+        shell: bash
+        run: bash templates/outside-review.selftest.sh templates/outside-review.py

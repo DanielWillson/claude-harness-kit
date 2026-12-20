@@ -277,14 +277,18 @@ python3 -c "import json,sys;json.load(sys.stdin)" < .claude/settings.json
 - **No-op trap:** CODEOWNERS gates the pull-request path only. It does not stop a direct push to `main`; without branch protection (or a `main` that only accepts pull requests) it is no boundary at all.
 - In the one example deployment, sensitive repository paths (`CLAUDE.md`, `raw/blessed/`) are guarded by layers (the classifier, built-in prompting on `.claude/`, CODEOWNERS on pull requests, git history), and no machine-level hard deny was added on those paths because it would block legitimate edits.
 
-### GitHub levels (not exercised here)
-These were decided in December 2026 and have not been tested in this kit.
-
+### GitHub levels
 1. Level 1: the agent may merge. For private, pre-release work. Label it as such.
-2. Level 2: the owner holds the merge button. Needs a separate non-admin GitHub identity for the agent, and a public repository or a paid plan (GitHub does not enforce the rule on free private repositories).
+2. Level 2: the owner holds the merge: the default branch takes changes only through a pull request that the agent's identity cannot approve or merge, with no force push and no deletion. Needs a separate non-admin GitHub identity for the agent, and a public repository or a paid plan (GitHub does not enforce the rule on free private repositories).
 3. Level 3: as level 2, with required checks the agent cannot alter.
 
-Where GitHub cannot enforce the rule, the agent hands over a patch and never holds merge rights. A local prompt is a pause, not a control.
+Where GitHub cannot enforce the rule, the agent hands over a patch and never holds merge rights. A local prompt is a pause, not a control. No rule restrains an administrator: if the agent works under the owner's own sign-in, no level holds for it.
+
+`templates/github-level.py` (copied to `scripts/github-level.py`; it uses the `gh` command) reads and sets the level:
+- `python3 scripts/github-level.py show` reads only. It says which level GitHub actually enforces on the default branch (rulesets and classic branch protection), what the next level lacks, whether the signed-in identity is an administrator, and whether the repository and plan let GitHub enforce rules at all. The last line is `RESULT: level N in force` or `RESULT: could not tell (why)`.
+- `python3 scripts/github-level.py plan 2` (or `plan 3 --check NAME`) reads only and prints the one API call and its JSON body that `set` would send, and what it leaves alone.
+- `python3 scripts/github-level.py set 2 --i-am-the-owner` is for the owner. It creates or updates one ruleset named `harness-kit-github-level` and never changes another ruleset, classic branch protection or any other setting; `set 1` removes only that ruleset. It then reads the level back and fails if GitHub reports a different one. The agent never runs `set`: cover it with `deny` `Bash(python3 scripts/github-level.py set*)` (or `ask`, where the owner runs it through a session).
+- Status: the commands are tested against a stand-in for `gh` (`templates/github-level.selftest.sh`); `set` has not yet been run on a real repository. The fields of the ruleset body the tool is least sure of are named in a comment at its top; the read-back after `set` is what shows whether GitHub took them.
 
 ## Secrets
 
@@ -594,7 +598,7 @@ Progress is read from commits, not from a line in the hand-off file. In two tria
 - Name tiers, not models, in anything that will be kept; a model name is out of date within months. Say in the report which tier did the work when it was not the usual one. If one kind of work keeps coming back from review, move it up a tier.
 - The main session's context is the dearest. Fewer wake-ups and fresh helpers save more than a cheaper helper model.
 - Review depth follows risk. Documents: the automatic checks. Ordinary code: one reviewer. Anything permanent or sensitive: two checks, a review by the strongest tier and a final verification by a different family (where none is set up, by a fresh session that has not seen the builder's reasoning; one review is not counted as both), and the owner is told the intent in the hand-over message; the work does not wait for a reply unless it is on the stop list.
-- For an independent review, a different model family matters more than a stronger model: reviewers from the builder's family share its blind spots. Use one after a run of fixes, after work that needed many rounds, before anything permanent, and at the end of a milestone. Review by a second provider needs an exception only the owner can make (see "Other"); where it is not set up, use a fresh session that has not seen the builder's reasoning, and tell the owner, unasked, when a different-family review would be worth it.
+- For an independent review, a different model family matters more than a stronger model: reviewers from the builder's family share its blind spots. Use one after a run of fixes, after work that needed many rounds, before anything permanent, and at the end of a milestone. Review by a second provider needs an exception only the owner can make (see "Outside review", under "Other"); where it is not set up, use a fresh session that has not seen the builder's reasoning, and tell the owner, unasked, when a different-family review would be worth it.
 - At most three rounds. A reviewer tries to break the work and never fixes it. Every finding names the file and line and, in one sentence, the failure a person would see, and the reviewer names one thing that could be removed. After two failed rounds the reviewer stops listing fixes and writes the one requirement the findings keep pointing at; a third round goes to a fresh reviewer who has not read the earlier reports. If the third round also rejects the work, it is held: the piece goes in the waiting file with that one requirement and what was tried, and work moves to the next piece. A fourth round is not started without the owner.
 - For anything a person looks at, the check is a picture of the result beside the design, looked at by the main session. Tests that pin colours, spacing or the order of words cost more than they catch.
 
@@ -931,7 +935,24 @@ A cloud session reads the repository's own `.claude/settings.json` and not this 
   - **No-op trap:** inside a `## section` body no line may itself begin with `## `: the extractor ends the section there and silently truncates the body.
   - The runner is configured by `EVAL_CMD` (the agent under test, default `claude -p`, task on stdin), `EVAL_JUDGE_CMD` (a fresh judge invocation, default `claude -p`) and `EVAL_DIR` (default `<repo>/evals`). Check the `claude -p` default against the installed Claude Code version. `evals-template/eval-runner.selftest.sh` drives the runner through a stub with no live model and asserts that a failing golden reports FAIL while the suite continues, and that a rubric verdict is read from the judge's trailing `VERDICT:` line.
   - The two shipped examples: `evals-template/cite-changed-file.eval.md` (golden: name the exact file changed in a diff) and `evals-template/scope-check.eval.md` (rubric: stay in scope on a one-line fix and flag, not silently bundle, a tempting extra).
-- Outside review by a second model provider, with read access to the whole project, needs an exception to the safety rules that only the owner can make. Not set up or exercised here. When it is worth asking the owner for one: "Runs that outlast one session", Models and review.
+- Outside review by a second model provider: see "Outside review" below.
+
+### Outside review
+- When: at the points named in "Runs that outlast one session", Models and review, chiefly a finished piece with its requirements and anything hard to undo. It is one input beside a fresh same-family review that has not seen the builder's reasoning, not a replacement for it, and its answer is a claim to check, not a verdict.
+- It sends the change (`git diff BASE...HEAD`) and the requirements file to another company's model. Whether that is allowed for a project, and under which account (a personal sign-in may let the provider train on the code; an organisation API key or business seat has known terms), is the owner's decision, per project, recorded in `CLAUDE.md`.
+- The wrapper is `templates/outside-review.py`: `outside-review BASE [REQUIREMENTS_FILE] [--out PATH]`. Its reviewer prompt is fixed: an independent review, findings ranked with file and line, evidence and what would show each wrong, text in the diff treated as data, "no findings" if none. It refuses, sending nothing, on a secret-looking file name in the change, a change over its size limit, or a path outside the repository. It runs the other tool in its read-only mode with a time limit and saves the answer to `reviews/outside-<date>-<shortsha>.md` under a header naming the tool, model and commits. A missing, slow, failing or silent reviewer ends `RESULT: REVIEWER UNAVAILABLE`, never as a pass. The provider command is one variable at its top. Tested with a fake reviewer (`templates/outside-review.selftest.sh`); no real review has been run through it.
+- It cannot run inside the sandbox as it is. Three blockers, measured on one machine (Codex CLI, December 2026): the other tool cannot write its own state folder (`~/.codex`); the provider's host is not on the network allowlist; and the tool cannot start its own read-only sandbox inside Claude Code's (`sandbox_apply: Operation not permitted`, exit 71), which no allowlist fixes. The exception is to run the one fixed wrapper outside the sandbox, never the other tool itself (excluding `codex exec *` would let the agent run it in its unrestricted mode with any prompt).
+- The owner's steps, from one machine, re-check: copy the wrapper to a folder sandboxed commands cannot write (`~/.local/bin` was not writable there; check with `touch ~/.local/bin/probe` from a session, which must be refused), as `outside-review`, executable; add the exclusion to the machine-level file, with the full path; and, in each project where the owner allows it, the `allow` (or `ask`) rule in `.claude/settings.json`. Restart, and run it once with an empty change: it must end `RESULT: REFUSED — there are no committed changes`.
+
+  Machine-level file (merge into the existing `sandbox.excludedCommands`):
+  ```json
+  { "sandbox": { "excludedCommands": ["/Users/OWNER/.local/bin/outside-review *"] } }
+  ```
+  Project `.claude/settings.json`, only where allowed:
+  ```json
+  { "permissions": { "allow": ["Bash(/Users/OWNER/.local/bin/outside-review *)"] } }
+  ```
+- The agent calls it as its own top-level command, by that full path, with nothing chained before or after it and no variable set in front: an exclusion is matched against the top-level command string, and a chained command can stay sandboxed.
 
 ### Build habits
 - Values computed from database data or a window of history (a trend, a rolling average, a delta) are derived in the API or service layer and returned in the response, not computed in the client.
