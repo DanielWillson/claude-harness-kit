@@ -11,7 +11,7 @@ First end-to-end loop: <the user action> ran on <device or service, OS and versi
 A simulator, a mock or an in-process test client is a stand-in, not the target.
 Dev and production data: <what is synthetic, what is real, whether real data or credentials ever reach the agent>.
 Written for: <one sentence naming who reads the product's words, for example "someone who knows nothing technical and has just been handed this">.
-Cost of the main actions at real size: <action: requests, writes, records read, with data of real size, counted on YYYY-MM-DD; "not counted yet" until then>.
+Cost of the main actions at real size: <action: requests, writes, records read, with data of real size, counted on YYYY-MM-DD; "not counted yet" until then. Say where the size comes from (real figures, or an assumption). Timings too, where the owner has set a budget.>
 
 ## Hard rules <!-- action-risk -->
 Each rule names what enforces it. "Nothing yet" means the rule is advice only. A settings rule quoted in
@@ -42,7 +42,7 @@ the table must appear word for word under `ask` or `deny` in `.claude/settings.j
 - <the check that decides done: the command and the result it must give>
 - `bash scripts/audit.sh` ends with a `RESULT:` line and exit code 0 <delete until the audit exists>.
 - Every document the change made untrue (wiki page, README, spec, user-facing copy, this file) is corrected in the same commit.
-- "Fixed" is said only of what was seen working on the intended target. Short of that, say how far it got: merged, delivered, opened by an agent on the target.
+- "Fixed" is said only of what was seen working on the intended target, starting from the state it failed in. Short of that, say how far it got: merged, delivered, opened by an agent on the target.
 - Stages of done here: <this project's own stages if they differ, for example a phone build or a published page; otherwise delete>.
 - Strongest-tier areas: <one line naming where a mistake is hard to undo here, for example saved data formats, sign-in, money>.
 
@@ -58,8 +58,9 @@ the table must appear word for word under `ask` or `deny` in `.claude/settings.j
 - Rules a session must always hold: this file. Why, history and dead ends: `wiki/` (read `wiki/index.md` and
   the relevant page before working on a subsystem). Intended behaviour: the spec. Reasons for one change: its
   commit body. Nothing about this project goes in `~/.claude` memory.
-- Hand-off file (what is in flight, what the owner was told, this run's limits, the next step): `<HANDOFF.md>`, written and
-  committed by the main session only. Read it first after a compaction. Waiting on the owner: `<WAITING-ON-OWNER.md>`.
+- Hand-off file (what is in flight, what the owner was told, this run's limits, the next step): `<HANDOFF.md>` on branch
+  `<the run's branch>`, written and committed by the main session only. Read it first after a compaction or a fresh
+  start (`git show <the run's branch>:<HANDOFF.md>` from another checkout). Waiting on the owner: `<WAITING-ON-OWNER.md>`.
 
 ## Commands and quirks
 - test: `<command>`; lint: `<command>`; run: `<command>`

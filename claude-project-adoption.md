@@ -53,9 +53,10 @@ The repository's settings are the same as for a new project and are not optional
 3 (the machine-level rules, the committed `.claude/settings.json` with its secret denies and `ask` rules
 on push and merge, and the choice of who may merge). Two things differ here:
 
-- **A secret already tracked in git is an incident, handled before anything else.** Add it to
-  `.gitignore`, run `git rm --cached` on it, and rotate the credential: history still holds it, and
-  purging history is a separate, risky operation. Then make sure `scripts/audit.sh` fails on a tracked
+- **A secret already tracked in git is an incident, handled before anything else.** If it may still be
+  usable, tell the owner at once to revoke or rotate it (their step, and the first one). Add the file to
+  `.gitignore` and run `git rm --cached` on it. History still holds the old value, and purging history
+  is a separate, risky operation. Then make sure `scripts/audit.sh` fails on a tracked
   secret. See `REFERENCE.md`, "Recovery and incident".
 - **If other people commit,** the new `ask` and `deny` rules arrive as a pull request with a one-line
   reason each, not as a silent change.

@@ -4,6 +4,8 @@
 #   2. A rule the action-risk table says is gated, but which sits under "allow" or is missing, FAILS.
 #   3. The exit code is the result: 1 on any FAIL, 0 when there are only warnings.
 #   4. The contract file's "Harness seeded from" line: absent is a note, unfilled WARNS, filled passes.
+#   5. Pre-authorisations: only an exact, dated, parseable one passes; a left-behind allow entry FAILS.
+#   6. A rule, a secret-looking file or a source directory that is not there is never reported as fine.
 # Everything here is fake. No network, no real credentials.
 set -uo pipefail
 KIT="$(cd "$(dirname "$0")" && pwd)"
@@ -71,6 +73,51 @@ pa 'Pre-authorised until 2099-01-01: `Bash(python3 tool.py enter *)` — anythin
 printf '%s' "$out" | grep -q '✗  pre-authorisation contains a wildcard' && [ "$rc" -eq 1 ] && ok "a wildcard pre-authorisation FAILS" || bad "a wildcard pre-authorisation was not failed (rc $rc)"
 pa 'Pre-authorised until 2020-01-01: `Bash(python3 tool.py enter november.csv)` — November only' '"Bash(python3 tool.py enter november.csv)"'
 printf '%s' "$out" | grep -q '✗  pre-authorisation expired on 2020-01-01' && [ "$rc" -eq 1 ] && ok "an expired pre-authorisation FAILS" || bad "an expired pre-authorisation was not failed (rc $rc)"
+
+# The cases below each failed before the fixes of 2026-12-19 (outside review, round 2).
+# A pre-authorisation the audit cannot read must not pass in silence: no backticks, expired, wildcard.
+pa 'Pre-authorised until 2020-01-01: Bash(python3 tool.py enter *) — anything' '"Bash(python3 tool.py enter *)"'
+printf '%s' "$out" | grep -q '✗  pre-authorisation line is not in the exact form' && [ "$rc" -eq 1 ] && ok "a pre-authorisation line the audit cannot parse FAILS" || bad "an unparseable pre-authorisation line was not failed (rc $rc)"
+pa 'Pre-authorised until 2099-13-45: `Bash(python3 tool.py enter november.csv)` — November only' '"Bash(python3 tool.py enter november.csv)"'
+printf '%s' "$out" | grep -q '✗  pre-authorisation has a date that is not a real date' && [ "$rc" -eq 1 ] && ok "a pre-authorisation with an impossible date FAILS" || bad "an impossible date was not failed (rc $rc)"
+# An allow entry that an ask rule also covers, left behind with no dated line, FAILS; with its line it passes.
+cp CLAUDE.md.keep CLAUDE.md
+printf '{"permissions":{"allow":["Bash(send-mail --to list.txt)"],%s}}' "$BASE_SETTINGS" > .claude/settings.json
+out="$(AUDIT_SKIP_SCA=1 bash scripts/audit.sh 2>&1)"; rc=$?
+printf '%s' "$out" | grep -q '✗  allow entry that an ask rule also covers.*send-mail --to list.txt' && [ "$rc" -eq 1 ] && ok "a left-behind allow entry under an ask rule FAILS" || bad "a left-behind allow entry was not failed (rc $rc)"
+pa 'Pre-authorised until 2099-01-01: `Bash(send-mail --to list.txt)` — the one list' '"Bash(send-mail --to list.txt)"'
+printf '%s' "$out" | grep -q 'allow entry that an ask rule also covers' && bad "a dated pre-authorisation was reported as left behind" || ok "the same allow entry with its dated line is not reported"
+[ "$rc" -eq 0 ] && ok "and the audit exits 0 for it" || bad "expected exit 0 for a valid pre-authorisation under an ask rule, got $rc"
+printf '%s' "$out" | grep -q 'note: an ask rule also matches this command' && ok "and it is noted that the ask rule may still prompt" || bad "no note that an ask rule also matches the pre-authorised command"
+
+# A table rule that is only PART of a real entry is not wired: `Bash(gitpush *)` is not `Bash(git push *)`.
+printf '# Fixture\n\n## Action-risk gates <!-- action-risk -->\n| push | `Bash(gitpush *)` |\n\n## Next\n' > CLAUDE.md
+printf '{"permissions":{"ask":["Bash(git push *)"],"deny":["Read(./.env*)"]}}' > .claude/settings.json
+out="$(AUDIT_SKIP_SCA=1 bash scripts/audit.sh 2>&1)"; rc=$?
+printf '%s' "$out" | grep -q 'NOT wired.*Bash(gitpush \*)' && [ "$rc" -eq 1 ] && ok "a table rule that is only part of a settings entry FAILS" || bad "a rule that does not exist was reported as wired (rc $rc)"
+cp CLAUDE.md.keep CLAUDE.md
+printf '{"permissions":{%s}}' "$BASE_SETTINGS" > .claude/settings.json
+
+# A secret-looking file name the old pattern missed (.token) is a FAIL when tracked.
+echo placeholder > session.token
+git add session.token && git -c user.email=t@example.invalid -c user.name=selftest commit -qm "token file"
+out="$(AUDIT_SKIP_SCA=1 bash scripts/audit.sh 2>&1)"; rc=$?
+printf '%s' "$out" | grep -A2 'SECRET FILE TRACKED IN GIT' | grep -q 'session.token' && [ "$rc" -eq 1 ] && ok "a tracked .token file FAILS" || bad "a tracked .token file was not failed (rc $rc)"
+git rm -q --cached session.token && git -c user.email=t@example.invalid -c user.name=selftest commit -qm "untrack" && rm -f session.token
+
+# A document whose reconcile-code anchor names a path that no longer exists WARNS instead of going quiet.
+printf '# Readme\n<!-- reconcile-code: src/app.py src/moved-away.py -->\n' > README.md
+git add README.md && git -c user.email=t@example.invalid -c user.name=selftest commit -qm readme
+out="$(AUDIT_SKIP_SCA=1 bash scripts/audit.sh 2>&1)"; rc=$?
+printf '%s' "$out" | grep -q '⚠  README.md lists reconcile-code path(s) that do not exist: src/moved-away.py' && ok "a reconcile-code path that no longer exists WARNS" || bad "a missing reconcile-code path was skipped in silence"
+
+# With no source directory the scans read nothing: that is SKIPPED, never a pass.
+git rm -q README.md && git -c user.email=t@example.invalid -c user.name=selftest commit -qm "no readme"
+mv src src.away
+out="$(AUDIT_SKIP_SCA=1 bash scripts/audit.sh 2>&1)"; rc=$?
+printf '%s' "$out" | grep -q 'scans of the source — SKIPPED (no source directory' && ok "with no source directory the secret scans say SKIPPED" || bad "the secret scans did not say SKIPPED with no source directory"
+printf '%s' "$out" | grep -qE '✓  (no obvious hardcoded secrets|no high-entropy strings|no obvious untrusted-filename|no stray debug|no hardcoded absolute paths)' && bad "a check that read nothing still reported a pass" || ok "no source check reports a pass having read nothing"
+mv src.away src
 
 echo
 echo "audit-base selftest: $PASS passed, $FAIL failed"

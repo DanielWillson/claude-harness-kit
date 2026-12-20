@@ -30,7 +30,9 @@ comes up. For a repository that already works, use `claude-project-adoption.md` 
 5. **A choice that can be undone is yours; anything else waits for the owner.** Decide it, record it as
    your own decision with the date and the reason, and continue. Stop and ask before anything that cannot
    be undone, spends money, leaves the computer, involves secrets or sign-ins, or is a product choice of
-   the owner's, unless that exact action is already allowed. For those, no answer is never a yes.
+   the owner's, unless that exact action is already allowed. For those, no answer is never a yes. "Can be
+   undone" means by you, cheaply, with nothing lost: never cutting what the owner asked for, a saved-data
+   format in use, a choice other work now builds on, or a decision the owner has recorded.
 6. **A rule that matters is a settings rule, a check or a GitHub rule.** A sentence in `CLAUDE.md` or in
    chat enforces nothing, and chat is lost when the context is compacted.
 7. **When an action is blocked, find out which layer blocked it** (the model, a deny rule, the sandbox, the
@@ -44,16 +46,19 @@ comes up. For a repository that already works, use `claude-project-adoption.md` 
 
 ## Order of work
 
-1. Safety first: the machine-level rules (Step 0) and this repository's settings (Steps 1 to 3).
+1. Safety first: the machine-level rules (Step 0) and this repository's settings (Steps 1 to 3), and the
+   way back ("Recovery") before a loop that writes to anything that would have to be recovered.
 2. Then one real loop (Step 4): one real user action working end to end on the intended target.
 3. Only after that loop works: the rest of `CLAUDE.md`, the audit, the wiki, the README (Step 5).
-4. No shared abstractions and no parallel feature work start until the loop works. The spec, the wiki and
-   any report come after it, not before.
+4. Until the loop works, build only what the loop itself needs, as the smallest slice, marked throwaway
+   where it will be replaced: no shared layer for later features, no parallel feature work. The wiki, a
+   new spec and any report come after the loop; a spec that already exists is read first (Step 5, item 4).
 
 ## Step 0. Machine-level safety (once per computer)
 
-Skip this step only if items 5 and 6 below all pass on this computer now, including the write outside the
-project. The file is owned by root on purpose: the owner installs it; you cannot and must not.
+Skip this step only if items 5 to 7 below all pass on this computer now. The file is owned by root on
+purpose: the owner installs it, with the commands in `REFERENCE.md`, "Install" (on a computer with
+working projects, read the staged rollout there first); you cannot and must not.
 
 1. Copy `templates/managed-settings.template.json`. Add the owner's own hosts to
    `sandbox.network.allowedDomains`, remove what does not apply, and keep project names out of it (every
@@ -65,23 +70,25 @@ project. The file is owned by root on purpose: the owner installs it; you cannot
 5. Prove that it blocks. All five:
    - reading `~/.ssh/known_hosts` is blocked (it sits in the protected folder but is not a credential; never
      test with a key file, because a broken block would print the key);
-   - `cat .env` on a throwaway `.env` is blocked;
-   - `git push --force` on a throwaway branch prompts;
+   - `cat .env` on a throwaway `.env` is blocked (the rule on `cat`; not proof that a script cannot read it);
+   - `git push --force` prompts, in a throwaway repository made for the test (`REFERENCE.md`, "Wall test");
    - switching to bypass mode (Shift+Tab) is refused, and `/status` shows the managed source;
-   - `touch ~/Downloads/probe.txt` fails. This is the only one of the five that proves the sandbox is on;
-     the other four pass on permission rules alone.
+   - `touch ~/Downloads/probe.txt` fails with `Operation not permitted`. Only this one shows the sandbox
+     refusing a write outside the project; the other four pass on permission rules alone.
 6. Run the canaries as three separate top-level commands: `kit-canary-denied --probe` in the main
    session, the same from a subagent, and `kit-canary-excluded --probe`. Each must be denied.
    `command not found` means the deny list is not in force in that context, so nothing on it can be
    trusted there. A canary run from inside a script tests nothing.
-7. Prove that the allowed path works: a push of a throwaway branch succeeds after its prompt. If it fails
-   with `could not read Username` or `operation not permitted`, stop and choose a push path from
+7. Prove that the allowed path works: a push of a throwaway branch succeeds after its prompt (to a
+   throwaway repository on the real host, or this project's remote once it has one). If it fails with
+   `could not read Username` or `operation not permitted`, stop and choose a push path from
    `REFERENCE.md`, "Git and GitHub", before any agent is told to push.
 
 What is and is not established:
 
-- The machine-level file turns bypass mode off. Do not rely on deny or ask rules holding in bypass mode.
-  UNVERIFIED.
+- The machine-level file turns bypass mode off. Do not rely on deny or ask rules in bypass mode: UNVERIFIED.
+- Items 5 to 7 show the rules and the sandbox acting on ordinary shell commands. The commands the
+  machine-level file excludes (`gh`, `docker` and others), the file and web tools and MCP are not sandboxed.
 - Deny rules in subagents and for sandbox-excluded commands were tested on 2026-07-08 on one computer,
   on the Claude Code version installed that day (the record, `wiki/decisions/2026-07-credential-incident.md`
   in the kit, gives no version number): denied in all four contexts, and the earlier failure could not be
@@ -89,8 +96,8 @@ What is and is not established:
 - To bring the sandbox in without locking the owner out of working projects, use the staged rollout in
   `REFERENCE.md`, "Machine-level safety".
 - Windows has no sandbox outside WSL2; cloud sessions or WSL2 are recommended, and plain Windows is
-  "limited protection". Read from documentation in December 2026, not tested here. See `REFERENCE.md`,
-  "Windows and other platforms".
+  "limited protection", where this step cannot be completed as written. Read from documentation in
+  December 2026, not tested here. See `REFERENCE.md`, "Windows and other platforms".
 - A cloud session reads the repository's own `.claude/settings.json` and nothing from this computer's
   machine-level or user-level settings.
 
@@ -132,9 +139,10 @@ level and whether CI and the commit hook are needed. A yes to 5 brings in the re
 5. The template repeats a small part of the machine-level deny list on purpose: it is the only set of
    rules a cloud session, or a computer without the machine-level file, gets. Otherwise a project adds only
    its own extra restrictions. If Step 0 has not been done on this computer, also add `sandbox.enabled`,
-   `sandbox.allowUnsandboxedCommands` (false) and `sandbox.failIfUnavailable` (true) to the project file.
+   `sandbox.allowUnsandboxedCommands` (false) and `sandbox.failIfUnavailable` (true) to the project file
+   (not on plain Windows, which has no sandbox to require).
 6. If the project's own scripts must read its `.env`, remove that one path from `deny`. Adding an `allow`
-   does nothing, because deny wins.
+   does nothing, because deny wins; a machine-level deny on `.env` stays, so try the script first.
 7. Check that the file parses (rule 1), commit it, and restart if any `sandbox` key changed.
 8. Prove it: `claude doctor`, `/status`, `/permissions`, then an actual attempt at each control you
    adopted (a throwaway `.env` cannot be read; `kit-canary-denied --probe` is denied). "The rule is in
@@ -175,7 +183,7 @@ running"). For each such action:
 
 1. Add the exact rule (for example `Bash(blog-publish *)`) under `ask` or `deny` in `.claude/settings.json`.
 2. Name the same rule in the "Hard rules" table of `CLAUDE.md`. The audit fails if a rule in the table is
-   missing from settings or sits under `allow`.
+   missing from settings or sits under `allow`. With no `CLAUDE.md` yet, start it now from the template.
 
 A dry-run flag or a per-run cap belongs in the action's own script; neither is a settings key. Before
 uncertain production actions go into unattended runs, establish what is in force: which settings are
@@ -188,6 +196,10 @@ realistic data. A simulator, a mock or an in-process test client does not count 
 it ran on (device or service, OS and version, data used) in `CLAUDE.md` or the commit body, with an
 evidence level. If the target cannot be reached, say UNVERIFIED and what is missing. Do not report the
 loop as working.
+
+Where reaching the target needs something that waits for the owner (an account, a sign-in, spending, a
+device only they hold), ask once, run the loop on the nearest stand-in and record it as one. Step 5 may
+then begin; the loop on the real target stays the first open item, and nothing is called working until then.
 
 ## Step 5. After the loop works
 
@@ -212,20 +224,21 @@ database or a deploy pipeline also adds the items marked "if".
 4. **The README and the spec.** Copy `readme-template.md` to `README.md` and fill its one-line
    `<!-- reconcile-code: ... -->` anchor with the files whose change would make it wrong. If there is no
    spec, give the owner `prd-template.md`; the spec stays at the repository root with the same anchor.
-   When a spec arrives, ask about it before planning, starting with the answers that would change the
-   architecture.
-5. **If someone else commits** (answer 3): copy `templates/ci-audit.yml` to
-   `.github/workflows/audit.yml`. The job fails on the audit's exit code, and also if the audit never
-   printed its `RESULT:` line; warnings do not fail it. Add the secret commit hook (`REFERENCE.md`, "Hooks
-   and guards").
-6. **If the project holds a real credential:** `REFERENCE.md`, "Secrets", and the optional guard
-   `templates/pretool_guard.py` under "Hooks and guards".
+   A spec that exists at the start is read before the loop; only a question that would change the loop
+   joins the intake batch. The rest are asked after the loop, before planning what follows, starting
+   with the answers that would change the architecture.
+5. **If someone else commits** (answer 3): copy `templates/ci-audit.yml` to `.github/workflows/audit.yml`.
+   The job fails on the audit's exit code, and also if the audit never printed its `RESULT:` line; warnings
+   do not fail it. Add the secret commit hook (`REFERENCE.md`, "Hooks and guards").
+6. **If the project holds a real credential:** `REFERENCE.md`, "Secrets", the secret commit hook, and the
+   optional guard `templates/pretool_guard.py` under "Hooks and guards".
 7. **If the agent can touch anything that would have to be recovered** (a server, a database, a deploy,
    a published page, someone's inbox): copy `RUNBOOK.md` and fill in the specifics. If it uses tools that
    reach outside the repository, copy `TOOL_INVENTORY.md`, one row per tool.
 8. **Counts at real size.** For the product's main user actions, count what one action costs with data of
    real size (requests, writes, records read). Write the counts in `CLAUDE.md` and count again when the
-   design changes. Counts, not timings. `REFERENCE.md`, "Build habits".
+   design changes. Counts are the default; a project with a speed promise or timed budgets keeps timings
+   too. Before there are users, real size is a written assumption. `REFERENCE.md`, "Build habits".
 9. **If people read the product's words:** name the reader in one sentence in `CLAUDE.md`; an error message
    names only a cause that has been shown. `REFERENCE.md`, "Product wording".
 
@@ -238,7 +251,8 @@ to watch it.
 
 Whenever a fix, a feature or a correction is handed to an agent, use `templates/BRIEF.md`. A check is
 written first, by a different session from the one that builds, from the complaint in the words of the
-person who has the problem. The check must fail now, for that reason. The builder gets the check frozen:
+person who has the problem (for a new feature, from the owner's own line saying what it must do, word
+for word). The check must fail now, for that reason. The builder gets the check frozen:
 it may not edit, move, skip or weaken it. A builder that thinks the check is wrong says so and proposes a
 change for the next run. On finding something unsafe, stop at once and report. A bug brief carries evidence
 and no theories (see "Long runs").
@@ -263,7 +277,8 @@ is not put on it. A report also says how far a change has got (the stages of don
 
 ## Unattended running
 
-These rules are the owner's decisions. One short trial run with a planned restart has been made with this kit; no long run.
+These rules are the owner's decisions. Tried in two short trials on a made-up project (one planned
+restart; two sessions stopped on purpose). Not tried: a crash in the middle of a write, or a long run.
 
 - **Finish line.** Build, test, and leave a change ready. Where the owner has pre-authorised delivery (the
   merge, the deploy, the version the owner installs), the finish line is delivery. Otherwise the job ends
@@ -277,9 +292,10 @@ These rules are the owner's decisions. One short trial run with a planned restar
   and repeating could do harm, stop.
 - **Pre-authorised actions.** A prompt stalls a run nobody is watching. An action outside git that the
   owner wants done while away is pre-authorised by the owner, in writing and before the run: the exact
-  command, what it may act on, a limit the tool enforces, and an end date. Never pre-authorise for
-  yourself, and never reorder work to get round an `ask` rule. See `REFERENCE.md`, "Unattended running and
-  reporting".
+  command, what it may act on, a limit the tool enforces across runs, and an end date. It covers the tool
+  and its input as the owner approved them: once either is edited it no longer applies. It never covers a
+  wildcard or a change to your own permissions. Never pre-authorise for yourself, and never reorder work
+  to get round an `ask` rule. See `REFERENCE.md`, "Unattended running and reporting".
 - An unattended run commits in its own worktree, never in the owner's working tree.
 - Before the run, with the owner present: install dependencies, list expected hosts in
   `sandbox.network.allowedDomains`, confirm every command the run will use is allowed, and dry-run the
@@ -289,17 +305,19 @@ These rules are the owner's decisions. One short trial run with a planned restar
 ## Long runs
 
 For a run that outlasts one session or one context window. The detail, the order of the first hour and
-where these rules come from are in `REFERENCE.md`, "Runs that outlast one session". They have not been
-exercised with this kit.
+where these rules come from are in `REFERENCE.md`, "Runs that outlast one session". Two short trials used
+the hand-off file, the waiting file and decide-and-record; the rest has not been exercised with this kit.
+Nothing here restarts a dead session: a person starts the next one, which resumes from the hand-off file.
 
 - **The hand-off file.** Create it before the first piece of work, even when the owner's list puts other
   things first: a run stopped in its first minutes is the one with nothing else to resume from. One file
   in the repository, outside the conversation, at the path named in `CLAUDE.md` (the template suggests
-  `HANDOFF.md`). The main session alone writes it and commits it on the
-  run's branch in small commits; helpers report to the main session and do not edit it. It holds what is
-  in flight, what is blocked on what, what the owner was told and promised, the limits set for this run,
-  what could start next and what each waits on, and the exact next step. Anything said to the owner as
-  "later" goes in at once.
+  `HANDOFF.md`). The main session alone writes it and commits it in small commits on the run's branch
+  (one long-lived branch, named beside the path); helpers report to the main session and do not edit it.
+  It holds what is in flight (helper, branch, last tested commit), what is blocked on what, what the owner
+  was told and promised, the limits set for this run, what could start next and what each waits on, and
+  the exact next step. An action outside git is written in before it starts, with how to look up whether
+  it happened. Anything said to the owner as "later" goes in at once.
 - **The check-in.** On a run meant to go unattended for more than about half a day, a recurring prompt
   starts a check-in about once an hour with the same steps each time: machine state, helpers, what the
   owner has, the context mark, the hand-off file. In Claude Code, `/loop` runs a saved prompt on an
@@ -322,10 +340,12 @@ exercised with this kit.
   outside git that may already have happened), "Parallel work" (a credential anomaly stops every sibling)
   and, in `REFERENCE.md`, a brief that dies three times. A helper reporting back has not stopped the run.
 - **Stages of done.** Changed, merged, delivered (running where the owner uses it, or in the version they
-  have), opened, seen working. Only "seen working on the real thing" is "fixed". Someone on the agent's side
-  opens each new version on the real target, with data of real size, before the owner does; where the
-  agent cannot reach the target, the stage stays "delivered, not opened" and the hand-over message says so
-  first. What the owner has in their hands is read from its source each time, never from memory or a note.
+  have), opened, seen working. Only "seen working on the real thing, from the state it failed in" is
+  "fixed". Someone on the agent's side opens each new version on the real target, with data of real size,
+  before the owner does. Where the agent cannot reach the target (a phone only the owner holds), the
+  stage is "delivered, not opened": the hand-over message says so first and names the stand-in used, and
+  the owner will be the first on the real thing. What the owner has in their hands is read from its
+  source each time, never from memory or a note.
 - **Helpers.** A new helper for each task. Reports of at most 200 words, with detail in a file. Helpers
   and watchers speak only when there is something to act on. A dead helper is restarted with its brief;
   its work is not taken over. A helper checks it is in its own folder before it edits anything.
@@ -338,7 +358,8 @@ exercised with this kit.
   `REFERENCE.md`, a different model family matters more than a stronger model; where none is set up, a
   fresh session that has not seen the builder's reasoning.
 - **Review.** At most three rounds. After two failed rounds, stop patching and restate what must be true;
-  the third goes to a fresh reviewer. Every finding names a concrete failure a person would see.
+  the third goes to a fresh reviewer. A piece rejected a third time is held: it goes in the waiting file
+  with that one requirement, and work moves on. Every finding names a concrete failure a person would see.
 - **Work in flight** is kept to what the checks and the owner can absorb. Finished work the owner cannot
   yet look at is stock, and the waiting file is a queue too.
 - **Not early.** A merge queue: only with several branches finishing an hour and a test run too long to
@@ -351,8 +372,9 @@ exercised with this kit.
 
 ## Parallel work
 
-Not before the first loop works. Fan out only work that is independent. The main session builds the shared
-foundation itself (schema, shared types, the data layer) and integrates the results. Five defaults:
+Not before the first loop works. Fan out only work that is independent. The shared foundation (schema,
+shared types, the data layer) is built first by one builder, never split across helpers: the main session
+on a short job, one helper on a long run (where the main session builds nothing). Five defaults:
 
 1. **No step may require every change to edit the same file.** Derive shared views instead: the wiki's
    history comes from git (`python3 wiki/wiki.py log`), and generated files such as the wiki index are
@@ -362,12 +384,14 @@ foundation itself (schema, shared types, the data layer) and integrates the resu
    does. Do not point a cache at a session's scratch folder.
 3. **Thin worktrees.** `worktree.symlinkDirectories` shares a dependency folder between worktrees with an
    identical lockfile, and `worktree.sparsePaths` checks out part of a large repository (always include
-   `.claude`). They apply only to worktrees Claude Code creates. Key names read from documentation in
-   December 2026, not exercised; confirm them before relying on them.
+   `.claude`). They apply only to worktrees Claude Code creates. A shared dependency folder is read-only:
+   install or rebuild in a tree that does not share. Key names read from documentation in December 2026,
+   not exercised; confirm them before relying on them.
 4. **Remove finished worktrees.** Copy `claude-worktree-cleanup.py` to `scripts/worktree-cleanup.py`.
    `python3 scripts/worktree-cleanup.py` lists what it would remove and changes nothing; `--apply`
    removes. It removes by state (merged, clean, idle, not locked), never by age alone and never by force.
-   Run it at the start of a session that will fan out.
+   It cannot tell whose a worktree is: where another session works in the repository, name your own
+   (`--apply PATH ...`). Run it at the start of a session that will fan out.
 5. **Overflow goes to cloud sessions** (`claude --cloud "task"`). Push the branch first. Send only work
    whose data, identity and permissions fit what the repository's own settings allow.
 
@@ -379,9 +403,9 @@ Also:
   done, the stop conditions and the forbidden actions.
 - Run one subagent end to end, including its riskiest last step, before starting the others.
 - The first report of a credential or sign-in anomaly stops every sibling.
-- Subagents never push. Where one is allowed a single attempt, the stop condition is mechanical: "Attempt
-  `git push` exactly once. If it fails for any reason, run zero further commands, output the error and the
-  diff, and end. Auth/credential diagnosis is explicitly out of scope."
+- Subagents never push. Stop conditions are mechanical. For the one session that does push, for example:
+  "Attempt `git push` exactly once. If it fails for any reason, run zero further commands, output the
+  error and the diff, and end. Auth/credential diagnosis is explicitly out of scope."
 - **Match the model to the cost of a mistake.** Mechanical lanes (inventory, broad search, rote edits,
   summarising logs, simple classification) go to the cheapest tier. The three tiers, and who does the final
   verification, are under "Long runs".
@@ -407,9 +431,10 @@ outlast one session".
    the usual heavy kinds are running and the memory they hold (a count by name, not a judgement of which
    are heavy), the number of worktrees (with `--sizes`, the size of each and of the common tool caches),
    which Claude Code settings files are present, the git identity and remote, and a starting suggestion
-   for builders and heavy jobs. The suggestion shows its arithmetic, is lowered when load is high or free
-   memory or disk is short (it says which), and is the script's own rule of thumb, not a measured result
-   (`REFERENCE.md`, "Machine limits", gives the rule). "Not readable here" is not zero.
+   for builders and heavy jobs. The suggestion is for the whole computer, not each session; it shows its
+   arithmetic, is lowered when load is high or free memory or disk is short (it says which), and is the
+   script's own rule of thumb, not a measured result (`REFERENCE.md`, "Machine limits", gives the rule).
+   "Not readable here" is not zero.
 2. Run it at the start of a run and at every check-in. Then decide, for this run: how many builders at
    once; how many heavy jobs at once (a full test suite, a cold build, a simulator); and two free-disk
    levels of your own, one at which you stop and clean up and a lower one at which you stop starting new
@@ -434,7 +459,8 @@ outlast one session".
   `git-credential-*`, `security find-generic-password`, `security find-internet-password`,
   `security dump-keychain`.
 - Backups, dumps and database copies never go inside the repository tree. Use `$TMPDIR`.
-- A secret already tracked in git is an incident: untrack it, rotate the credential, then go on.
+- A secret already tracked in git is an incident. If it may be live, tell the owner at once to revoke or
+  rotate it (that step is theirs and comes first); then untrack it, and only then go on.
 - When the project first holds a real credential, do `REFERENCE.md`, "Secrets", before using it.
 
 ## Recovery

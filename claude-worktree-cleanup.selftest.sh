@@ -67,6 +67,18 @@ why locked       | grep -q 'locked'                && ok "locked: kept because i
 [ -f "$FX/repo/a.txt" ] && ok "main worktree untouched" || bad "main worktree damaged"
 git -C "$FX/repo" rev-parse --verify -q done-clean >/dev/null && ok "branches are kept unless asked" || bad "a branch was deleted without --delete-branches"
 
+# 4. Naming worktrees limits the command to them. Before 2026-12-19 there was no way to say "only mine":
+#    every finished worktree in the repository was a candidate, whoever made it.
+mk mine; mk theirs
+for n in mine theirs; do G merge -q --no-ff -m "merge $n" "$n"; done
+CLEAN --min-idle-hours 0 --apply "$FX/no-such-tree" > "$FX/typo.txt"; rc=$?
+[ "$rc" -eq 2 ] && exists mine && exists theirs && ok "a path that is not a worktree changes nothing (exit 2)" || bad "a mistyped path did not stop the command (rc $rc)"
+CLEAN --min-idle-hours 0 --apply "$FX/mine" > "$FX/apply.txt"
+exists mine   && bad "the named finished worktree was not removed" || ok "the named finished worktree is removed"
+exists theirs && ok "a finished worktree that was not named is kept" || bad "a worktree that was NOT NAMED was removed"
+why theirs | grep -q 'not one of the worktrees named' && ok "not named: kept for that reason" || bad "theirs kept for the wrong reason: $(why theirs)"
+CLEAN --min-idle-hours 0 | grep -q 'cannot tell which session' && ok "with no path, says it cannot tell whose a worktree is" || bad "did not say that it cannot tell whose a worktree is"
+
 echo
 echo "worktree-cleanup selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

@@ -64,6 +64,20 @@ expect_block 'echo $(gh auth token)'
 expect_block 'X=$(gh auth git-credential get); echo done'
 expect_block 'true && git-credential-osxkeychain get'
 
+echo "── MUST-BLOCK: gaps closed 2026-12-19 (each of these was a DEFER or a crash before) ─────"
+expect_block 'cat dummy.key'                 # the Bash list lacked `key`; a native Read of dummy.key was already blocked
+expect_block 'head -c 10 certs/server.key'
+expect_block 'kit-canary-guard --probe'      # the guard-only canary: no deny rule names it
+# Raw hook input (not a Bash command): feed the string as stdin; the guard must exit 2.
+raw_block() {
+  printf '%s' "$1" | python3 "$GUARD" >/dev/null 2>&1
+  if [ "$?" -eq 2 ]; then PASS=$((PASS+1)); else FAIL=$((FAIL+1)); printf '  ✗ EXPECTED BLOCK for raw input:  %s\n' "$1"; fi
+}
+raw_block '{}'                                # parseable, but nothing to judge
+raw_block '[]'                                # used to crash with exit 1, which the hook protocol lets through
+raw_block '{"tool_name":"Bash"}'              # a Bash event with no command
+raw_block '{"tool_name":"Read","tool_input":{"file_path":"dummy.key"}}'
+
 echo "── MUST-DEFER: benign look-alikes (guard must NOT over-block) ───────────"
 expect_defer 'git commit -m "ok"'
 expect_defer 'gh pr view 64'
@@ -71,6 +85,8 @@ expect_defer 'git config user.name'
 expect_defer 'printenv PATH'
 expect_defer 'env VITE_API_KEY=abc npm run build'
 expect_defer 'git status'
+expect_defer 'cat keyboard.md'                # `key` inside a name is not the .key extension
+expect_defer 'grep -n key src/config.py'
 
 echo "── KNOWN-EVASIONS (documented, NOT asserted — a regex cannot catch these) ──"
 for e in \

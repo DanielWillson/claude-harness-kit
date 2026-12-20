@@ -6,7 +6,8 @@
     python3 scripts/machine-state.py --sizes   # also measure caches and worktrees (slower)
 
 Run it at the start of a run and at each check-in. It reports facts and a starting suggestion
-for how much to run at once. It does not decide: the limits for a run are set by whoever is
+for how much to run at once on the whole computer (not per session). It always exits 0 when it
+could report: the exit code says nothing about capacity. It does not decide: the limits for a run are set by whoever is
 running it, written in the hand-off file, and revisited as the machine and the work change.
 
 Anything it cannot read from where it is running is reported as "not readable here", never
@@ -36,6 +37,77 @@ def gb(n):
     return round(n / 1024 ** 3, 1)
 
 
+def parse_meminfo(text):
+    """Free memory and swap from Linux /proc/meminfo. A field that is absent is left out, so the
+    caller keeps "not readable here": an old kernel without MemAvailable used to be reported as
+    0% free, and a missing swap line as 0 GB in use."""
+    kv, out = {}, {}
+    for line in text.splitlines():
+        k, _, v = line.partition(":")
+        if v.split() and v.split()[0].isdigit():
+            kv[k.strip()] = int(v.split()[0]) * 1024
+    if kv.get("MemTotal") and "MemAvailable" in kv:
+        out["free_percent"] = round(100 * kv["MemAvailable"] / kv["MemTotal"])
+    if "SwapTotal" in kv and "SwapFree" in kv:
+        out["swap_used_gb"] = gb(kv["SwapTotal"] - kv["SwapFree"])
+    return out
+
+
+def clean_remote(url):
+    """The remote address without anything that could be a credential: no user or password, no
+    query string, no fragment. A token can sit in any of the three."""
+    url = url.strip()
+    for sep in ("?", "#"):
+        url = url.split(sep, 1)[0]
+    if "://" in url:
+        scheme, rest = url.split("://", 1)
+        host, slash, path = rest.partition("/")
+        return scheme + "://" + host.rsplit("@", 1)[-1] + slash + path
+    head, slash, tail = url.partition("/")          # the short form, user@host:path
+    return head.rsplit("@", 1)[-1] + slash + tail
+
+
+def suggest(cores, mem_total_gb, free_percent, load1, disk_free_gb, disk_percent_full):
+    """A starting suggestion for how much to run at once, for the whole computer. Arguments that
+    could not be read are passed as anything that is not a number."""
+    num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)
+    assumed = []
+    if not num(cores):
+        cores = 2; assumed.append("cores not readable: 2 assumed")
+    if not num(mem_total_gb):
+        mem_total_gb = 8.0; assumed.append("total memory not readable: 8 GB assumed")
+    builders = max(1, min(cores // 4, int(mem_total_gb // 12)))
+    heavy = 2 if (cores >= 16 and mem_total_gb >= 64) else 1
+    how = (f"builders = smaller of cores/4 ({cores // 4}) and memory/12 GB ({int(mem_total_gb // 12)}), never under 1 "
+           f"unless nothing should start; heavy jobs = 1, or 2 on a computer with at least 16 cores and 64 GB")
+    lowered = []
+    if num(load1) and load1 > cores / 2:
+        lowered.append(f"load is {load1}, over half the cores")
+    if num(free_percent) and free_percent < 30:
+        lowered.append(f"only {free_percent}% of memory is free")
+    if num(disk_percent_full) and disk_percent_full >= 90:
+        lowered.append(f"the disk is {disk_percent_full}% full")
+    if lowered:
+        builders, heavy = max(1, (builders + 1) // 2), 1
+    # Why this exists: with no free disk and 1% of memory free the script still suggested "2 builders
+    # and 1 heavy job" (outside review, 2026-12-19). When nothing can fit, it suggests starting nothing.
+    no_start = []
+    if num(disk_free_gb) and disk_free_gb < 1:
+        no_start.append(f"{disk_free_gb} GB of disk is free")
+    if num(free_percent) and free_percent < 5:
+        no_start.append(f"{free_percent}% of memory is free")
+    if no_start:
+        builders = heavy = 0
+    return {
+        "builders_at_once": builders, "heavy_jobs_at_once": heavy, "how": how,
+        "lowered_because": lowered, "no_start_because": no_start, "assumed": assumed,
+        "note": "This arithmetic is this script's own rule of thumb, not a measured result, and it enforces "
+                "nothing. It is for the whole computer, not for each session: other runs, CI and what the "
+                "owner is doing on it share the same number. It cannot see a job another session is about "
+                "to start. Two heavy jobs at once usually make both slow.",
+    }
+
+
 def memory():
     out = {"total_gb": UNREADABLE, "free_percent": UNREADABLE, "swap_used_gb": UNREADABLE}
     try:
@@ -43,13 +115,7 @@ def memory():
     except (ValueError, OSError, AttributeError):
         pass
     if os.path.exists("/proc/meminfo"):
-        kv = {}
-        for line in open("/proc/meminfo"):
-            k, _, v = line.partition(":")
-            kv[k] = int(v.split()[0]) * 1024 if v.split() else 0
-        if kv.get("MemTotal"):
-            out["free_percent"] = round(100 * kv.get("MemAvailable", 0) / kv["MemTotal"])
-            out["swap_used_gb"] = gb(kv.get("SwapTotal", 0) - kv.get("SwapFree", 0))
+        out.update(parse_meminfo(open("/proc/meminfo").read()))
     elif platform.system() == "Darwin":
         rc, text = run(["memory_pressure"])
         for line in text.splitlines():
@@ -128,9 +194,7 @@ def gather(sizes):
         _, mail = run(["git", "config", "user.email"], cwd=top)
         _, url = run(["git", "remote", "get-url", "origin"], cwd=top)
         _, cur = run(["git", "branch", "--show-current"], cwd=top)
-        url = url.strip()
-        if "@" in url and "://" in url:       # never print a token embedded in a remote address
-            url = url.split("://", 1)[0] + "://" + url.split("@", 1)[1]
+        url = clean_remote(url)               # never print a token embedded in a remote address
         s["git"] = {"repository": top, "branch": cur.strip() or "detached", "worktrees": len(paths),
                     "local_branches": len([b for b in br.splitlines() if b.strip()]),
                     "commits_as": (name.strip() + " <" + mail.strip() + ">") if name.strip() else "not set",
@@ -154,30 +218,10 @@ def gather(sizes):
         "project_local": settings_file(".claude/settings.local.json") or "none",
     }
 
-    cores = s["cores"] if isinstance(s["cores"], int) else 2
-    mem = s["memory"]["total_gb"] if isinstance(s["memory"]["total_gb"], float) else 8.0
-    builders = max(1, min(cores // 4, int(mem // 12)))
-    heavy = 2 if (cores >= 16 and mem >= 64) else 1
-    how = (f"builders = smaller of cores/4 ({cores // 4}) and memory/12 GB ({int(mem // 12)}), never under 1; "
-           f"heavy jobs = 1, or 2 on a computer with at least 16 cores and 64 GB")
-    lowered = []
-    load = s["load_1_5_15"][0] if isinstance(s["load_1_5_15"], list) else None
-    free = s["memory"]["free_percent"]
-    if load is not None and load > cores / 2:
-        lowered.append(f"load is {load}, over half the cores")
-    if isinstance(free, int) and free < 30:
-        lowered.append(f"only {free}% of memory is free")
-    if s["disk"]["percent_full"] >= 90:
-        lowered.append(f"the disk is {s['disk']['percent_full']}% full")
-    if lowered:
-        builders, heavy = max(1, (builders + 1) // 2), 1
-    s["starting_suggestion"] = {
-        "builders_at_once": builders, "heavy_jobs_at_once": heavy, "how": how,
-        "lowered_because": lowered,
-        "note": "This arithmetic is this script's own rule of thumb, not a measured result. It is a starting "
-                "point: other sessions, CI sharing this computer and what the owner is doing on it all "
-                "lower it. Two heavy jobs at once usually make both slow.",
-    }
+    s["starting_suggestion"] = suggest(
+        s["cores"], s["memory"]["total_gb"], s["memory"]["free_percent"],
+        s["load_1_5_15"][0] if isinstance(s["load_1_5_15"], list) else None,
+        s["disk"]["free_gb"], s["disk"]["percent_full"])
     return s
 
 
@@ -224,10 +268,16 @@ def show(s):
                      f"bypass mode disabled: {v['bypass_mode_disabled']}; deny rules: {v['deny_rules']}")
         print(f"    {label:15} {v['path']} ({state}{extra})")
     sg = s["starting_suggestion"]
-    print(f"\n  Starting suggestion: {sg['builders_at_once']} builders and {sg['heavy_jobs_at_once']} heavy job(s) at once.")
+    if sg["no_start_because"]:
+        print("\n  Starting suggestion: start nothing new yet, because " + "; ".join(sg["no_start_because"]) + ".")
+        print("    Confirm the reading a second way (for disk, `df -h .`), then free space or memory first.")
+    else:
+        print(f"\n  Starting suggestion: {sg['builders_at_once']} builders and {sg['heavy_jobs_at_once']} heavy job(s) at once, for the whole computer.")
     print(f"    {sg['how']}.")
-    if sg["lowered_because"]:
+    if sg["lowered_because"] and not sg["no_start_because"]:
         print("    Halved for now because " + "; ".join(sg["lowered_because"]) + ".")
+    if sg["assumed"]:
+        print("    Based partly on assumed values (" + "; ".join(sg["assumed"]) + "): treat it as weaker.")
     print(f"    {sg['note']}")
 
 

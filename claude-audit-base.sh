@@ -79,6 +79,30 @@ want = n(sys.argv[3])
 sys.exit(0 if any(want in n(e) for k in keys for e in p.get(k, [])) else 1)' "$1" "$2" "$3" 2>/dev/null
 }
 
+# Is <rule> exactly an entry of the named list (whitespace aside)? Used wherever a whole rule is
+# claimed to be wired. Why it exists: perm_has matches a PART of an entry, so `Bash(gitpush *)`
+# (no such rule) was reported as wired because it is contained in `Bash(git push *)` once spaces
+# are removed (outside review, 2026-12-19). perm_has stays for deliberate prefix hints only.
+perm_is() {  # perm_is <settings.json> <list> <rule>
+    python3 -c '
+import json, sys
+try: p = json.load(open(sys.argv[1])).get("permissions", {})
+except Exception: sys.exit(2)
+n = lambda s: " ".join(str(s).split())
+keys = ["ask", "deny"] if sys.argv[2] == "gate" else [sys.argv[2]]
+sys.exit(0 if any(n(sys.argv[3]) == n(e) for k in keys for e in p.get(k, [])) else 1)' "$1" "$2" "$3" 2>/dev/null
+}
+
+# Does the source directory exist? Use as a gate, like guarded():  src_scanned "<what>" && { check }.
+# Why it exists: every check that greps $SRC discarded grep's error, so with no directory at $SRC
+# (the default is "$ROOT/src") each one reported a pass having read nothing (outside review,
+# 2026-12-19). A check that read nothing prints SKIPPED, which is not a pass.
+src_scanned() {  # src_scanned "<what>"
+    [ -d "$SRC" ] && [ -r "$SRC" ] && return 0
+    echo "  ·  $1 — SKIPPED (no source directory at ${SRC#"$ROOT"/}; point SRC at the code, top of this script): not a pass"
+    return 1
+}
+
 # Run a build/lint/test command; FAIL (with tail of output) if it exits nonzero.
 run_tool() {  # run_tool "<label>" "<shell command>"
     local label="$1" cmd="$2"
@@ -234,10 +258,14 @@ section "SECURITY"
 # queries only (no value interpolation/concat into SQL); no unexpected outbound
 # network for an offline-by-design app; safe deserialization; authz on mutations.
 # ═══════════════════════════════════════════════════════════════════════════
-secrets=$(grep -rniE '(secret|password|api[_-]?key|access_token)\s*[:=]\s*["'\''][A-Za-z0-9_\-]{8,}' "$SRC" "$ROOT/README.md" 2>/dev/null \
+sec_targets=(); sec_note=""
+src_scanned "hardcoded-secret and high-entropy scans of the source" && sec_targets+=("$SRC") || sec_note=" in README.md (the source was not scanned)"
+[ -f "$ROOT/README.md" ] && sec_targets+=("$ROOT/README.md")
+if [ "${#sec_targets[@]}" -gt 0 ]; then
+secrets=$(grep -rniE '(secret|password|api[_-]?key|access_token)\s*[:=]\s*["'\''][A-Za-z0-9_\-]{8,}' "${sec_targets[@]}" 2>/dev/null \
           | grep -vE '= *""|= *None|= *null|getenv|environ|process\.env|^\s*[^:]+:[0-9]+:\s*(#|//)' || true)
 [ -n "$secrets" ] && { warn "possible hardcoded secret(s) — verify these are not real"; echo "$secrets" | cut -d: -f1,2 | sort -u | sed 's/^/       /'; echo "       (the matched text is deliberately not printed, so a real secret cannot reach a transcript or CI log)"; } \
-                  || pass "no obvious hardcoded secrets"
+                  || pass "no obvious hardcoded secrets$sec_note"
 
 # Entropy pass — the grep above is PREFIX-BOUND: it only fires on a secret wearing a
 # `key = "..."` label. A BARE credential — a token pasted with no assignment — sails past
@@ -257,7 +285,7 @@ entropy_hits=$(grep -rnoaE --exclude-dir='.git' --exclude-dir='node_modules' \
                    --exclude-dir='dist' --exclude-dir='build' \
                    --exclude='*.min.*' --exclude='*.map' \
                    --exclude='*.lock' --exclude='*-lock.json' --exclude='*.sum' \
-                   '[A-Za-z0-9+/=_-]{20,}' "$SRC" "$ROOT/README.md" 2>/dev/null \
+                   '[A-Za-z0-9+/=_-]{20,}' "${sec_targets[@]}" 2>/dev/null \
                | grep -viE ':[0-9a-f]{40}$|:[0-9a-f]{64}$|:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$|example|changeme|placeholder|redacted|dummy|sample|xxxx+|your[_-]?(key|token|secret|pass)' \
                | awk -F: '
                    { tok=$NF; loc=substr($0,1,length($0)-length(tok)-1); n=length(tok)
@@ -269,16 +297,19 @@ entropy_hits=$(grep -rnoaE --exclude-dir='.git' --exclude-dir='node_modules' \
                      if (H>=thresh) printf "%s  (entropy %.1f)\n", loc, H }' \
                | head -20 || true)
 [ -n "$entropy_hits" ] && { warn "high-entropy string(s) — possible UNLABELED secret (heuristic; verify, then allowlist any git-SHA/UUID/placeholder false positive)"; echo "$entropy_hits" | sed 's/^/       /'; } \
-                       || pass "no high-entropy strings resembling an unlabeled secret"
+                       || pass "no high-entropy strings resembling an unlabeled secret$sec_note"
+fi
 
 # Path traversal — untrusted input (a request/upload filename) used in a filesystem
 # path without basename-sanitizing. Heuristic + framework-specific; annotate a
 # verified-safe call with  path-ok . Tune the patterns to your stack.
+src_scanned "untrusted-filename-in-path scan" && {
 traversal=$(grep -rnE '(open|write_bytes|save|Path|os\.path\.join|join)\([^)]*\b(request|upload|file|params|args|user)[A-Za-z_.]*\b' "$SRC" 2>/dev/null \
             | grep -iE 'filename|file_name|\.name|path' \
             | grep -vE 'path-ok|basename|secure_filename|_safe_name|sanitiz' || true)
 [ -n "$traversal" ] && { warn "untrusted filename in a filesystem path — sanitize to a basename (traversal)"; echo "$traversal" | sed 's/^/       /' | head -20; } \
                     || pass "no obvious untrusted-filename-in-path"
+}
 
 # Offline / air-gapped / privacy-first target: no CDN-loaded assets in markup — they
 # break with no internet and phone home. Opt-in via OFFLINE_ASSETS. annotate an
@@ -381,20 +412,20 @@ ar_claude="$CONTRACT_MD"          # CLAUDE.md or AGENTS.md, resolved at top
 ar_settings="$ROOT/.claude/settings.json"
 if [ -f "$ar_settings" ] && command -v python3 >/dev/null 2>&1; then
     if python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$ar_settings" 2>/dev/null; then
-        pass ".claude/settings.json is strict-JSON loadable — Claude Code will apply its rules (kickoff 'Rules that hold throughout', rule 1)"
+        pass ".claude/settings.json is strict JSON, so Claude Code can load it. This does not show that its rules fire: that is shown only by the attempts in kickoff Step 2, item 8 (rule 1)"
     else
         fail ".claude/settings.json is NOT strict JSON — Claude Code SILENTLY DROPS the whole file, so every deny/ask rule takes no effect (a // comment? verified CC 2.1.201; kickoff 'Rules that hold throughout', rule 1) — remove comments / fix the JSON"
     fi
 fi
 # settings.local.json is per-machine + gitignored, so its VALIDITY is only checkable here, on this
-# machine, when it exists. The kit's own .example ships as JSONC — copied verbatim it is silently
+# machine, when it exists. The kit's .example shipped as JSONC until December 2026 — copied verbatim it was silently
 # void and nothing else would ever say so. WARN, not FAIL: the file is optional/advisory.
 ar_settings_local="$ROOT/.claude/settings.local.json"
 if [ -f "$ar_settings_local" ] && command -v python3 >/dev/null 2>&1; then
     if python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$ar_settings_local" 2>/dev/null; then
         pass ".claude/settings.local.json is strict-JSON loadable (kickoff 'Rules that hold throughout', rule 1)"
     else
-        warn ".claude/settings.local.json is NOT strict JSON — Claude Code silently ignores it whole (copied the .example without stripping its // comments? REFERENCE.md, 'Strict JSON'); its autoMode policy and any sandbox enable are NOT in effect"
+        warn ".claude/settings.local.json is NOT strict JSON — Claude Code silently ignores it whole (a // comment in it? REFERENCE.md, 'Strict JSON'); its autoMode policy and any sandbox enable are NOT in effect"
     fi
 fi
 if [ -f "$ar_claude" ] && grep -q '<!-- action-risk -->' "$ar_claude" 2>/dev/null; then
@@ -407,8 +438,8 @@ if [ -f "$ar_claude" ] && grep -q '<!-- action-risk -->' "$ar_claude" 2>/dev/nul
         ar_missing=""; ar_allowed=""
         while IFS= read -r rule; do
             [ -z "$rule" ] && continue
-            if perm_has "$ar_settings" gate "$rule"; then :
-            elif perm_has "$ar_settings" allow "$rule"; then ar_allowed="$ar_allowed ${rule}"
+            if perm_is "$ar_settings" gate "$rule"; then :
+            elif perm_is "$ar_settings" allow "$rule"; then ar_allowed="$ar_allowed ${rule}"
             else ar_missing="$ar_missing ${rule}"; fi
         done <<EOF
 $ar_rules
@@ -424,26 +455,64 @@ fi
 # Pre-authorised actions (REFERENCE.md, 'Unattended running and reporting'). The owner may let one
 # exact command run without a prompt while away. Such a line must not outlive its date and must not be
 # a pattern: an expired or wildcard pre-authorisation is a standing permission nobody is watching.
+# Three further cases FAIL, each from the outside review of 2026-12-19, where an expired wildcard
+# written without backticks produced no failure and no warning:
+#   - a line that says "Pre-authorised until" but is not in the exact form, so nothing could check it;
+#   - a date that is not a real date (the comparison is on text, so 2026-13-45 never expired);
+#   - an allow entry that an ask rule also matches, with no dated line: what is left behind when the
+#     line is deleted and the allow entry is not.
+# What this still cannot do: revoke anything. It reports on the next run of the audit, not on the date.
+pa_live=""
 if [ -n "$CONTRACT_MD" ] && [ -f "$CONTRACT_MD" ]; then
-    pa_lines=$(grep -E 'Pre-authorised until [0-9]{4}-[0-9]{2}-[0-9]{2}: `[A-Za-z]+\([^`]*\)`' "$CONTRACT_MD" 2>/dev/null || true)
+    pa_lines=$(grep -iE 'pre-authori[sz]ed until' "$CONTRACT_MD" 2>/dev/null | grep -v 'YYYY-MM-DD' || true)
     if [ -n "$pa_lines" ]; then
         pa_today=$(date +%F)
         while IFS= read -r pa; do
             [ -z "$pa" ] && continue
+            if ! printf '%s' "$pa" | grep -qE 'Pre-authorised until [0-9]{4}-[0-9]{2}-[0-9]{2}: `[A-Za-z]+\([^`]*\)`'; then
+                fail "pre-authorisation line is not in the exact form, so its date and rule cannot be checked: $(printf '%s' "$pa" | cut -c1-90) — write it as: Pre-authorised until <date>: \`Bash(exact command)\` — what it may act on (REFERENCE.md, 'Pre-authorised actions')"
+                continue
+            fi
             pa_date=$(printf '%s' "$pa" | sed -E 's/.*Pre-authorised until ([0-9-]{10}).*/\1/')
             pa_rule=$(printf '%s' "$pa" | sed -E 's/.*Pre-authorised until [0-9-]{10}: `([^`]*)`.*/\1/')
-            if [ "$pa_date" \< "$pa_today" ]; then
+            if ! python3 -c 'import datetime,sys; datetime.date(*map(int, sys.argv[1].split("-")))' "$pa_date" 2>/dev/null; then
+                fail "pre-authorisation has a date that is not a real date ($pa_date), so it can never expire: $pa_rule"
+            elif [ "$pa_date" \< "$pa_today" ]; then
                 fail "pre-authorisation expired on $pa_date and is still listed: $pa_rule — remove the line from $CONTRACT_NAME and the allow entry from .claude/settings.json"
             elif printf '%s' "$pa_rule" | grep -q '\*'; then
                 fail "pre-authorisation contains a wildcard: $pa_rule — it must be one exact command"
-            elif [ -f "$ar_settings" ] && perm_has "$ar_settings" allow "$pa_rule"; then
+            elif [ -f "$ar_settings" ] && perm_is "$ar_settings" allow "$pa_rule"; then
                 pass "pre-authorised until $pa_date, exact and wired under allow: $pa_rule"
+                pa_live="$pa_live
+$pa_rule"
+                # ask is evaluated before allow (REFERENCE.md, "Layers, weakest to strongest"), so an ask rule
+                # that also matches may still prompt and stall the run. Untested either way: say so.
+                python3 -c '
+import fnmatch, json, sys
+n = lambda s: " ".join(str(s).split())
+p = json.load(open(sys.argv[1])).get("permissions", {})
+sys.exit(0 if any(fnmatch.fnmatchcase(n(sys.argv[2]), n(a)) for a in p.get("ask", [])) else 1)' "$ar_settings" "$pa_rule" 2>/dev/null \
+                    && echo "  ·  note: an ask rule also matches this command, and ask is evaluated before allow, so it may still prompt — run it once with the owner present before relying on it"
             else
                 warn "pre-authorised action is not under allow in .claude/settings.json, so it will still prompt: $pa_rule"
             fi
         done <<EOF
 $pa_lines
 EOF
+    fi
+fi
+if [ -f "$ar_settings" ] && command -v python3 >/dev/null 2>&1; then
+    pa_orphans=$(python3 -c '
+import fnmatch, json, sys
+try: p = json.load(open(sys.argv[1])).get("permissions", {})
+except Exception: sys.exit(0)
+n = lambda s: " ".join(str(s).split())
+live = {n(x) for x in sys.argv[2].splitlines() if x.strip()}
+for e in p.get("allow", []):
+    if n(e) not in live and any(fnmatch.fnmatchcase(n(e), n(a)) for a in p.get("ask", [])):
+        print(n(e))' "$ar_settings" "$pa_live" 2>/dev/null || true)
+    if [ -n "$pa_orphans" ]; then
+        fail "allow entry that an ask rule also covers, with no dated pre-authorisation line in $CONTRACT_NAME: $(printf '%s' "$pa_orphans" | tr '\n' ' ')— a standing exception nobody is watching. The owner removes it from .claude/settings.json, or records it under 'Pre-authorised for unattended runs' with an end date"
     fi
 fi
 
@@ -459,9 +528,12 @@ section "GIT HYGIENE"
 if git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
     # Tune the pattern to your project's secret files; cross-check denyWrite in
     # .claude/settings.json. A tracked secret means gitignore is incomplete.
-    tracked_secrets=$(git -C "$ROOT" ls-files | grep -iE '(^|/)(\.env($|\.)|secrets?/|.*\.pem$|.*\.key$|id_rsa|credentials)' || true)
+    # (.token, .p12, .pfx and id_ed25519 were added after the outside review of 2026-12-19 showed a
+    # tracked `session.token` passing. The list is still names only: a secret in a file with an
+    # ordinary name is not found here.)
+    tracked_secrets=$(git -C "$ROOT" ls-files | grep -iE '(^|/)(\.env($|\.)|secrets?/|.*\.pem$|.*\.key$|.*\.token$|.*\.p12$|.*\.pfx$|id_rsa|id_ed25519|credentials)' || true)
     [ -n "$tracked_secrets" ] && { fail "SECRET FILE TRACKED IN GIT — gitignore it + 'git rm --cached' now:"; echo "$tracked_secrets" | sed 's/^/       /'; } \
-                              || pass "no obvious secret files tracked"
+                              || pass "no tracked file has a secret-looking name (names only; contents are not read here)"
     # Settings guards WRITES but not secret READS? The sandbox is Bash-only and denyWrite
     # only blocks clobbering a secret — it does NOT stop the agent (or a native Read) from
     # reading .env/secrets and sending the contents off. The safety floor adds permission-
@@ -535,6 +607,7 @@ section "HYGIENE / SIMPLICITY"
 # Generic, stack-independent signals.
 # ═══════════════════════════════════════════════════════════════════════════
 # Debug noise (tune patterns to your language).
+src_scanned "debug-noise, TODO-marker and oversized-file checks" && {
 noise=$(grep -rnE 'console\.(log|debug)\(|^\s*print\(|fmt\.Print|dbg!\(|println!\(' "$SRC" 2>/dev/null \
         | grep -vE '/(tests?|scripts?)/' || true)
 [ -n "$noise" ] && { warn "debug print/log statements — remove before shipping"; echo "$noise" | sed 's/^/       /'; } \
@@ -556,6 +629,7 @@ while IFS= read -r f; do
     [ "${lines:-0}" -gt 500 ] && { warn "$(basename "$f"): $lines lines — consider splitting by concern"; big=1; }
 done < <(find "$SRC" -type f 2>/dev/null | grep -vE 'node_modules|/dist/|/build/|\.min\.' || true)
 [ $big -eq 0 ] && pass "no oversized source files (>500 lines)"
+}
 
 # ═══════════════════════════════════════════════════════════════════════════
 section "DESIGN SYSTEM (UI consistency)"
@@ -722,10 +796,12 @@ section "PORTABILITY"
 #      phantom entries, and crossing OSes at transfer time can materialize them anew. Filter
 #      defensively in the loader; strip at the transfer step; add a regression guard once hit.
 # ═══════════════════════════════════════════════════════════════════════════
+src_scanned "hard-coded absolute path scan" && {
 paths=$(grep -rnE '/Users/|/home/[a-z]|/volume[0-9]|C:\\\\Users' "$SRC" 2>/dev/null \
         | grep -vE '^\s*[^:]+:[0-9]+:\s*(#|//|\*)' || true)
 [ -n "$paths" ] && { fail "hardcoded absolute path in source — derive from a base/root"; echo "$paths" | sed 's/^/       /'; } \
                || pass "no hardcoded absolute paths in source"
+}
 
 # ═══════════════════════════════════════════════════════════════════════════
 section "REGRESSION GUARDS"
@@ -804,14 +880,17 @@ if git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
         doc_epoch=$(git -C "$ROOT" log -1 --format=%ct -- "$doc" 2>/dev/null || echo 0)
         # only meaningful once the doc is committed and the anchor holds real (existing) paths
         [ -n "$anchor" ] && [ "${doc_epoch:-0}" -gt 0 ] || continue
-        stale=""; checked=0
+        stale=""; checked=0; gone=""
         for p in $anchor; do
-            [ -e "$ROOT/$p" ] || continue                # skip un-filled placeholders / moved paths
+            # A listed path that no longer exists used to be skipped in silence, so a moved file
+            # quietly stopped being checked (outside review, 2026-12-19). Now it WARNs.
+            [ -e "$ROOT/$p" ] || { [ "$p" = "PUT-PATHS-HERE" ] || gone="$gone $p"; continue; }
             checked=1
             pe=$(git -C "$ROOT" log -1 --format=%ct -- "$p" 2>/dev/null || echo 0)
             [ "${pe:-0}" -gt "${doc_epoch:-0}" ] && stale="$stale $p"
         done
-        [ "$checked" -eq 0 ] && continue                 # anchor is all placeholder / moved paths → nothing real to check; stay silent
+        [ -n "$gone" ] && warn "$base lists reconcile-code path(s) that do not exist:$gone — the file moved or was removed, so nothing checks $base against it; update the anchor line"
+        [ "$checked" -eq 0 ] && continue                 # nothing real to compare against
         [ -n "$stale" ] && warn "$base may be behind its reconcile-code paths — newer commits to:$stale — reconcile: update $base to match, or confirm the code should change; keep it current in the SAME commit as the code it describes" \
                         || pass "$base not behind its reconcile-code paths"
     done

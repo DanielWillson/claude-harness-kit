@@ -18,6 +18,9 @@ They are different sessions. The one who writes the check does not write the fix
 
 - **The complaint in the words of the person who has the problem.** What they see, what they expected,
   and any rule they state. No guess at the cause.
+- **For a new feature there is no complaint.** Give the owner's own line saying what it must do (the
+  spec's success criterion, or the request), word for word. The check fails now because the feature is
+  not there yet. (Added December 2026; the three replays above were all fixes.)
 - **Where the thing lives** (the repository, the page, the command that runs one test).
 - **For a bug: evidence and no theories.** The symptom in the person's words, the raw evidence (logs,
   screenshots, the exact message) and what has been measured. No "probably", no lead, no "check whether".
@@ -44,8 +47,9 @@ The check must fail now, for the reason in the complaint. Run it and show the ou
 
 - The same complaint.
 - The check, with this: *it is frozen; do not edit, move, skip or weaken it; the file is compared
-  afterwards. Your work is also judged by a second check you cannot see.* (Make that true where you can:
-  a second check from another author, or the same check re-run by someone other than the builder.)
+  afterwards.* Then say how else the work will be judged, and say only what is true: *a second check you
+  cannot see, from another author*, or *the same check, run again by someone other than you*. Do not
+  claim a hidden check when there is only a re-run; a re-run shares the first check's blind spots.
 - These rules:
 
 > 1. Fix the cause, not the symptom. Do not special-case the check or hide the failure.
@@ -75,7 +79,9 @@ The check must fail now, for the reason in the complaint. Run it and show the ou
 
 - **How far it got.** A separate question from the evidence level: changed, merged, delivered (running
   where the person uses it, or in the version they have), opened (someone on the agent's side has opened
-  that version on the real target), seen working there. Only the last is "fixed".
+  that version on the real target), seen working there, starting from the state it failed in (the
+  existing data, the upgraded install). Only the last is "fixed". "Changed" says the code is changed,
+  not that a check passed.
 - **Where it is started:** the file and line where the new thing is switched on in the real product.
   Built but never switched on is not done. Say which model tier did the work if it was not the usual one.
 

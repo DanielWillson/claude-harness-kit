@@ -4,10 +4,16 @@
     python3 scripts/worktree-cleanup.py                 # list what would be removed; changes nothing
     python3 scripts/worktree-cleanup.py --apply         # remove them
     python3 scripts/worktree-cleanup.py --apply --delete-branches
+    python3 scripts/worktree-cleanup.py --apply PATH [PATH ...]   # consider only the worktrees named
 
 Why this exists: parallel agents each work in their own worktree, and nothing takes the
 worktrees away afterwards. They pile up until the disk is full, and then something deletes in a
-hurry. This runs calmly instead, by OWNERSHIP AND STATE, never by age alone.
+hurry. This runs calmly instead, by state, never by age alone.
+
+It does NOT know which session made a worktree. With no PATH it considers every extra worktree of
+the repository, so on a computer where another session or person also works in this repository,
+name your own worktrees: anything not named is then kept. (An earlier version of this text said
+"by ownership"; there was no ownership test. Outside review, 2026-12-19.)
 
 A worktree is removed only if ALL of these hold. Anything else is kept, with the reason printed:
   - its commit is already contained in the base branch (merged by ancestry);
@@ -20,7 +26,12 @@ A worktree is removed only if ALL of these hold. Anything else is kept, with the
 Known limits, stated plainly:
   - A squash or rebase merge leaves no ancestry, so such a worktree is KEPT and reported as
     "not merged". Confirm it by hand, or merge with a merge commit.
-  - "Idle" is judged from file times. A process that only reads is not seen.
+  - "Idle" is judged from the modification times of the worktree's top-level entries and its git
+    state. A process that only reads is not seen, and neither is a build writing deep inside an
+    ignored build folder. Lock a worktree you want kept: `git worktree lock <path>`.
+  - Ignored files inside a build-output folder (DISPOSABLE below) are treated as rebuildable and
+    go with the worktree. Do not keep anything by hand under a folder with one of those names.
+  - The search for links from other worktrees goes two levels deep.
   - It cleans worktrees. It does not touch build caches, branches (unless asked) or other repos.
 """
 import argparse, os, subprocess, sys, time
@@ -137,6 +148,8 @@ def main():
     ap.add_argument("--min-idle-hours", type=float, default=12)
     ap.add_argument("--delete-branches", action="store_true",
                     help="also delete each removed worktree's branch with `git branch -d` (refuses unmerged)")
+    ap.add_argument("only", nargs="*", metavar="PATH",
+                    help="consider only these worktrees (your own); every other one is kept")
     a = ap.parse_args()
 
     if git("rev-parse", "--git-dir")[0] != 0:
@@ -149,10 +162,18 @@ def main():
     if len(wts) < 2:
         print("no extra worktrees"); return 0
     here = os.path.realpath(os.getcwd())
+    only = {os.path.realpath(p) for p in a.only}
+    unknown = only - {os.path.realpath(w["path"]) for w in wts[1:]}
+    if unknown:
+        print("not an extra worktree of this repository: " + ", ".join(sorted(unknown)) + ". Nothing was changed.")
+        return 2
     removed = kept = failed = 0
     for wt in wts[1:]:                                   # wts[0] is the main worktree: never touched
         others = [w["path"] for w in wts if w is not wt and os.path.isdir(w["path"])]
-        why = reason_to_keep(wt, base, others, a.min_idle_hours, here)
+        if only and os.path.realpath(wt["path"]) not in only:
+            why = "not one of the worktrees named on the command line"
+        else:
+            why = reason_to_keep(wt, base, others, a.min_idle_hours, here)
         label = f"{wt['path']} [{wt.get('branch', 'detached')}]"
         if why:
             kept += 1
@@ -176,6 +197,9 @@ def main():
         git("worktree", "prune")
     verb = "removed" if a.apply else "would be removed (run again with --apply)"
     print(f"\nworktree-cleanup: {removed} {verb}, {kept} kept, {failed} failed. Base: {base}.")
+    if not only and removed:
+        print("Every extra worktree of this repository was considered. This command cannot tell which session "
+              "made one: if another session works here, name your own worktrees on the command line.")
     return 1 if failed else 0
 
 

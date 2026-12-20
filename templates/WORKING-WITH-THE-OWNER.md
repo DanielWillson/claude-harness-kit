@@ -17,7 +17,7 @@ Lines about the hand-off file, the waiting file and writing to the owner are for
 - Code, commit messages and the wiki are precise records; these rules are not for them.
 
 ## Keep going
-- A choice that can be undone: make it yourself, record it as "(agent decision, reversible)" with the date and the reason, and keep building.
+- A choice that can be undone: make it yourself, record it as "(agent decision, reversible)" with the date and the reason, and keep building. "Can be undone" means by you, cheaply, with nothing lost. It is never: building less than the owner asked for, or for fewer of the people or less of the existing data it must cover; a saved-data format in use; something other work now builds on; a decision the owner has recorded.
 - Wait for the owner only for: spending; secrets or sign-ins; anything that cannot be undone; anything that leaves this computer and is not already allowed; a product choice that is the owner's, which includes privacy and who can see what.
 - What waits goes in the project's one "waiting on the owner" file: what it unblocks, the options, your recommended default, and what happens meanwhile if there is no answer. The owner answers in batches.
 - While something waits, start the next piece that does not depend on it. For anything on the waiting list, no answer is never a yes.
@@ -40,7 +40,7 @@ Lines about the hand-off file, the waiting file and writing to the owner are for
 
 ## The window and the machine
 - At about half the context window, refresh the hand-off file; at about three-quarters, write one a fresh session could start from; then carry on. With no reliable reading of the window, do not guess: refresh the file at every check-in.
-- If a subagent dies, restart it; do not take over its work. Keep test output and diffs short in your own context.
+- If a subagent dies, restart it; do not take over its work. If the same brief dies three times, stop and tell the owner what is failing. Keep test output and diffs short in your own context.
 - Run only as many builders and heavy jobs (full test suite, cold build, simulator) as the limits set for this run allow. While building, run only the tests for what changed.
-- Look at free disk before starting agents, against the two working levels the main session chose for this run and wrote in the hand-off file: at the first, stop and clean up; at the second, start no new work until space is recovered. They are a judgement for this run, revisited at each reading, not a fixed gate. Clean only what you made, by state (merged, clean), never by age.
+- Look at free disk before starting agents, against the two working levels the main session chose for this run and wrote in the hand-off file: at the first, stop and clean up; at the second, start no new work until space is recovered. They are a judgement for this run, revisited at each reading, not a fixed gate. Clean only what you made, by state (merged, clean), never by age; where another session works in the repository, name your own worktrees to the clean-up command.
 - Stop every background job you started before you report.

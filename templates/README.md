@@ -12,7 +12,20 @@ file, with no error. Notes belong here or in the project's `CLAUDE.md`, never in
 |---|---|---|
 | `managed-settings.template.json` | `/Library/Application Support/ClaudeCode/managed-settings.json` (macOS), placed by hand, owned by root | The machine-level file: sandbox, locks, the hard deny list, the two canaries. One per computer, no project names. A repository can carry this template but can never activate it. See "Machine-level safety". |
 | `project.settings.json` | `<repo>/.claude/settings.json`, committed | The project's `allow` and `ask` rules, its hosts, its secret denies and a small copy of the deny list for cloud sessions and computers without the machine-level file. Replace the example commands with the project's own. See "Project settings and permissions". |
-| `project.settings.local.json.example` | `<repo>/.claude/settings.local.json`, gitignored, per machine | Optional. Per-repository sandbox switch and the advisory `autoMode` policy. It contains comments on purpose: delete every `//` line after copying, or the file is void. `scripts/audit.sh` warns if it is not strict JSON, on this machine only. |
+| `project.settings.local.json.example` | `<repo>/.claude/settings.local.json`, gitignored, per machine | Optional. The advisory `autoMode` policy, as strict JSON (it no longer contains comments; its notes are below). `scripts/audit.sh` warns if the copy is not strict JSON, on this machine only. |
+
+Notes on the local file (they used to be comments inside it):
+
+- It is per machine and per repository, and does not travel to teammates.
+- `autoMode` is natural-language policy that tunes the auto-mode classifier. It is advisory and can be
+  talked round, so it is a backstop and never a boundary; the boundaries are the `deny` and `ask` rules
+  and the OS sandbox. Each list starts with `"$defaults"`, which extends the built-in policy instead of
+  replacing it. Add entries after it, for example `"Source control: github.com/your-org only."` under
+  `environment`, or `"Never send repository contents to a third-party API."` under `hard_deny` (and make
+  a true non-negotiable a `deny` rule as well).
+- To switch the sandbox on for this repository only (when the machine-level file does not already do it),
+  add this beside `autoMode`, then restart:
+  `"sandbox": { "enabled": true, "failIfUnavailable": true, "allowUnsandboxedCommands": false }`
 
 After installing or changing any of these: run `claude doctor` and `/status`, restart, then run the
 wall test and the canaries in "Machine-level safety" and the push-path test in "Git and GitHub".
@@ -21,7 +34,7 @@ wall test and the canaries in "Machine-level safety" and the push-path test in "
 
 | File | Goes to | Notes |
 |---|---|---|
-| `pretool_guard.py` | `<repo>/hooks/pretool_guard.py` | Optional. Only for a project that handles credentials. Its settings entry needs `"onFailure": "block"`. See "Hooks and guards". |
+| `pretool_guard.py` | `<repo>/hooks/pretool_guard.py` | Optional. Only for a project that handles credentials. Its settings entry needs `"onFailure": "block"`. Its own canary is `kit-canary-guard --probe`, which no deny rule names. See "Hooks and guards". |
 | `pretool_guard.selftest.sh` | `<repo>/hooks/pretool_guard.selftest.sh` | Run with `bash hooks/pretool_guard.selftest.sh`; wire it into CI. |
 
 ## CI

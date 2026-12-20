@@ -43,7 +43,7 @@ Templates, copied into a project:
 |---|---|
 | `templates/managed-settings.template.json` | the machine-level settings file, placed by the owner once per computer |
 | `templates/project.settings.json` | `.claude/settings.json` |
-| `templates/project.settings.local.json.example` | `.claude/settings.local.json`, after every comment line is removed |
+| `templates/project.settings.local.json.example` | `.claude/settings.local.json` (optional, per computer) |
 | `templates/CLAUDE.md` | `CLAUDE.md` |
 | `templates/WORKING-WITH-THE-OWNER.md` | `WORKING-WITH-THE-OWNER.md` at the repository root, pulled into `CLAUDE.md` by one `@` line: how agents write to the owner, keep going, keep records and use the machine |
 | `templates/BRIEF.md` | used as it is, whenever work is handed to an agent |
@@ -90,9 +90,11 @@ exist but are not set up by default are listed in `REFERENCE.md`, "Other".
   the computer actually has free (kickoff, "Long runs" and "Machine load").
 - **Knowledge lives in the repository,** in `CLAUDE.md`, the wiki, the spec and commit bodies, and is
   checked against the code. The code wins over a stale document.
-- **Nothing in a project's setup needs the owner's regular attention.** Where a review calls for the owner
-  to know the intent, they are told in the hand-over message; the work does not wait for a reply unless
-  it is on the stop list.
+- **Nothing in a project's setup needs the owner's regular attention.** That is the aim, and nothing here
+  is on a schedule for the owner. Some things do need the owner when an event happens: placing the
+  machine-level file, pre-authorising an action and removing it afterwards, and the safety tests again
+  after a Claude Code upgrade. Where a review calls for the owner to know the intent, they are told in
+  the hand-over message; the work does not wait for a reply unless it is on the stop list.
 
 ## What has been tried, and what has not
 
@@ -104,9 +106,15 @@ exist but are not set up by default are listed in `REFERENCE.md`, "Other".
 - The deny rules were fired with harmless canary commands on one computer on 2026-07-08, in the main
   session and in a subagent, and were denied in all four contexts. The result holds for that Claude Code
   version and that computer; the kickoff says when to run the canaries again.
-- Not exercised with this kit: a long unattended run; interruption and restart; an action outside git that
-  may already have happened; the GitHub levels for who may merge; the Windows guidance (read from
-  documentation in December 2026); the thin-worktree settings; installation by someone other than the
+- Two short trials in December 2026, on a made-up project with a stand-in service: a planned restart, and
+  two sessions stopped on purpose. No entry was made twice, and one unclear amount was held and asked
+  about instead of guessed. The trial sessions ran under another session's permissions, so the project's
+  own `ask` and `allow` rules, and with them the wiring of a pre-authorisation, were not exercised.
+- Not exercised with this kit: a long unattended run; a crash in the middle of a write, or an action
+  outside git whose outcome is unknown; a session that dies with nobody to restart it (nothing in the kit
+  restarts one); the GitHub levels for who may merge; the Windows guidance (read from documentation in
+  December 2026); the commands for placing the machine-level file; the guard's own canary in a live
+  session; the thin-worktree settings; installation by someone other than the
   owner; the "Long runs" and "Machine load" rules and `claude-machine-state.py` over a real run; the
   recurring check-in prompt (`/loop`); whether the `@WORKING-WITH-THE-OWNER.md` line loads in the main
   session and in helpers without an approval prompt.

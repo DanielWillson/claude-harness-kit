@@ -65,12 +65,17 @@ def block(reason):
     sys.exit(BLOCK)
 
 
+# Key-material file extensions. ONE list, used by both patterns below. They were two lists, and
+# `key` was missing from the Bash one: a native Read of `x.key` was blocked while `cat x.key`
+# passed (outside review, 2026-12-19).
+SECRET_EXT = r"(token|pem|key|p12|pfx)"
+
 # Credential / secret PATHS — matched against a native file tool's file_path and against
 # file arguments inside a Bash command. Tune to your stack; ordinary source never matches.
 SECRET_PATH = re.compile(
     r"""(?ix)
       (^|/)\.env(\.[^/]*)?$           # .env, .env.local, ...
-    | \.(token|pem|key|p12|pfx)$      # key material
+    | \.""" + SECRET_EXT + r"""$      # key material
     | (^|/)(id_rsa|id_ed25519|id_ecdsa|id_dsa)\b
     | /\.ssh/                         # ssh dir
     | /\.aws/                         # aws creds
@@ -85,7 +90,7 @@ SECRET_PATH = re.compile(
 SECRET_IN_CMD = [
     r"(?i)(^|[\s'\"=/])\.env(\.[\w.-]+)?($|[\s'\";|&>])",   # .env, .env.local
     r"(?i)\bid_(rsa|ed25519|ecdsa|dsa)\b",
-    r"(?i)[\w./~-]+\.(token|pem|p12|pfx)($|[\s'\";|&>])",
+    r"(?i)[\w./~-]+\." + SECRET_EXT + r"($|[\s'\";|&>])",
     r"(?i)~?/\.ssh(/|\b)",
     r"(?i)~?/\.aws(/|\b)",
     r"(?i)/\.config/(gh|gcloud)(/|\b)",
@@ -106,8 +111,16 @@ def main():
     except Exception as e:
         block("unparseable hook input (failing closed): %s" % e)
 
-    tool = data.get("tool_name", "") or ""
-    ti = data.get("tool_input", {}) or {}
+    # An event without the fields this guard reads cannot be judged, so it is blocked, not deferred.
+    # Before 2026-12-19 `{}` was deferred (exit 0) and `[]` crashed (exit 1, which the hook protocol
+    # treats as "proceed" unless the settings entry carries "onFailure": "block").
+    if not isinstance(data, dict) or not isinstance(data.get("tool_name"), str) or not data["tool_name"]:
+        block("hook input has no tool_name (failing closed)")
+    tool = data["tool_name"]
+    ti = data.get("tool_input")
+    if tool in ("Bash", "Read", "Edit", "Write", "MultiEdit", "NotebookEdit") and not isinstance(ti, dict):
+        block("hook input for %s has no tool_input (failing closed)" % tool)
+    ti = ti if isinstance(ti, dict) else {}
 
     # 1) Native file tools: block reads/writes of credential paths. The Bash sandbox does
     #    NOT cover these tools, so this is the only deterministic gate on a native Read of
@@ -128,6 +141,10 @@ def main():
             block("destructive recursive rm targeting / ~ or $HOME")
 
         SIMPLE = [
+            # The guard's own canary. No deny rule names it, so a block here can only have come from
+            # this hook: `kit-canary-denied` is also a deny rule, and a denial of that one does not
+            # show which of the two fired. If the hook is not wired, this is `command not found`.
+            (r"\bkit-canary-guard\b", "guard canary: this block came from the pretool_guard hook, which is firing here"),
             (r"(?i)\bsudo\b", "sudo is not allowed"),
             (r"(?i)\bchmod\s+-R\b", "recursive chmod is not allowed"),
             (r"(?i)\b(curl|wget)\b[^|;&]*[|]\s*(sh|bash|zsh|dash|python3?|node|ruby|perl)\b",
