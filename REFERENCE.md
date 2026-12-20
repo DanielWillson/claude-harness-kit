@@ -533,6 +533,12 @@ The short form is in the kickoff, "Long runs" and "Machine load". Most of these 
 - A helper knows only its brief. Anything not in it, or not at a path it can read, does not exist for the helper. The brief names the starting point, the working folder, the decisions that govern the work, when to stop and report (at about one and a half times the planned size; two failed tries), and whether the helper may run a heavy job itself or must ask the main session to run it. Keep the common ending of every brief short: adding a line means asking which line goes.
 - A report is at most 200 words. Detail goes in a file.
 - Helpers and background watchers end a turn only when there is something to act on, and the main session does not poll them. Each wake-up re-reads the dearest context in the run.
+- **A standing helper for one duty (a "superfan").** A long-lived session that looks after the health of one component or one recurring duty, keeps its context for that duty, and has the access it needs to look for itself (logs, test output, the queue). The name and the idea are Anthropic's ("Redesigning source control at Anthropic", October 2026, read here through a summary): there each one watches a single component and catches subtle, new problems that a fixed threshold misses. In one project's long runs the one that earned its place did work needing judgement, telling a flaky test from a real failure; the mechanical one was the cheaper kind of help.
+  - Start one only when the duty needs judgement and arrives often enough that a fresh helper each time would relearn the same ground.
+  - Give it one narrow duty, in a written brief. It is not woken for routine events, and it speaks only when there is something to act on.
+  - It costs a full context every time it wakes, and an idle session is not free. In the one project's record standing helpers stopped without telling anyone more than once.
+  - If it dies, restart it from its brief. Do not add a second session or a script to watch it.
+  - Where the tool already does the job without a standing session (a recurring prompt, a watch on a pull request, an automatic fix when a check fails), use that first.
 - A helper that dies is restarted with the same brief, smaller if needed. The main session does not take over its work. If the same brief dies three times, stop and tell the owner what is failing.
 - Before changing anything, a helper confirms it is in its own working folder. A failed set-up step must never fall through to the main checkout.
 
@@ -573,7 +579,8 @@ The short form is in the kickoff, "Long runs" and "Machine load". Most of these 
 | Practice | When it starts to earn its keep |
 |---|---|
 | A merge queue (batching, splitting, a conflict resolver) | Several branches finishing an hour, and a test run long enough that one run per branch is unaffordable |
-| Sessions that watch other sessions | Only with such a queue, and only if it blocks more than a few times a day |
+| A standing helper for one duty (a "superfan"; see below) | When one kind of judgement call arrives in a steady stream. A helper that only relays or counts mechanical events does not earn it |
+| A session or script that watches a standing helper | Not adopted: a watcher on a watcher. Check at each milestone that it is still answering |
 | A script or standing rule that refuses work below a fixed threshold of memory, load or disk | Not adopted: in the one project studied such gates stalled work and their numbers drifted. What is used instead is a judgement made for each run and revisited, as above |
 | A log line added by every change | Never. Derive the history from git |
 | The timed check-in | A run meant to go unattended for more than about half a day, and then started by a recurring prompt |

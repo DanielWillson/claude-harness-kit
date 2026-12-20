@@ -340,7 +340,8 @@ exercised with this kit.
 - **Work in flight** is kept to what the checks and the owner can absorb. Finished work the owner cannot
   yet look at is stock, and the waiting file is a queue too.
 - **Not early.** A merge queue: only with several branches finishing an hour and a test run too long to
-  give each its own. Sessions that watch other sessions: only with such a queue, and only if it blocks more
+  give each its own. A standing helper for one duty (a "superfan"): when one kind of judgement call arrives in a steady stream;
+  never a watcher on a watcher. Sessions that watch other sessions: only with such a queue, and only if it blocks more
   than a few times a day. A script or standing rule that refuses work below a fixed threshold of memory,
   load or disk: not adopted (in the one project studied such gates stalled work and their numbers
   drifted); what is used instead is a judgement made for each run and revisited, as under "Machine load".
