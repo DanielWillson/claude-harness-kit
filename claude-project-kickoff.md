@@ -318,6 +318,9 @@ Nothing here restarts a dead session: a person starts the next one, which resume
   was told and promised, the limits set for this run, what could start next and what each waits on, and
   the exact next step. An action outside git is written in before it starts, with how to look up whether
   it happened. Anything said to the owner as "later" goes in at once.
+  Keep the plan in the file as numbered steps, commit each step before the next, and let the commit
+  history say how far the run has got: a line saying what is in flight goes stale within minutes, so a
+  session resuming from it checks the history and the real system before it repeats anything.
 - **The check-in.** On a run meant to go unattended for more than about half a day, a recurring prompt
   starts a check-in about once an hour with the same steps each time: machine state, helpers, what the
   owner has, the context mark, the hand-off file. In Claude Code, `/loop` runs a saved prompt on an
