@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667085;--line:#e3e0d8;--card:#fff;--acc:#1f5fbf;--accbg:#eaf1fc;--mark:#fff4c2;--ok:#1a7f4b}
+@media (prefers-color-scheme:dark){:root{--bg:#16181c;--fg:#e6e6e3;--mute:#9aa3b2;--line:#2c3038;--card:#1d2026;--acc:#7fb0ff;--accbg:#1c2a44;--mark:#3d3410;--ok:#5fd399}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:1rem}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.62 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.wrap{display:grid;grid-template-columns:15rem minmax(0,46rem);gap:3rem;max-width:66rem;margin:0 auto;padding:2rem 1.25rem 9rem}
+nav{position:sticky;top:1rem;align-self:start;max-height:calc(100vh - 6rem);overflow:auto;font-size:.82rem;line-height:1.35}
+nav b{display:block;margin-bottom:.5rem;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.05em;font-size:.7rem}
+nav a{display:block;padding:.28rem .5rem;border-left:2px solid var(--line);color:var(--mute);text-decoration:none}
+nav a:hover{color:var(--fg);border-color:var(--acc)}
+nav a.has{color:var(--fg)}nav a.has::after{content:" ●";color:var(--acc)}
+main{padding-right:2.6rem}
+@media (max-width:60rem){.wrap{grid-template-columns:minmax(0,1fr)}nav{display:none}}
+h1{font-size:1.75rem;line-height:1.2;margin:0 0 .3rem}
+.meta{color:var(--mute);font-size:.85rem;margin-bottom:1.2rem}
+.how{background:var(--accbg);border-radius:10px;padding:.9rem 1.1rem;font-size:.92rem;margin-bottom:2rem}
+.how b.t{display:block;margin-bottom:.3rem}.how ol{margin:.2rem 0 0;padding-left:1.3rem}.how li{margin:.25rem 0}
+.plus{display:inline-flex;align-items:center;justify-content:center;width:1.25rem;height:1.25rem;border-radius:50%;border:1.5px solid var(--acc);color:var(--acc);font-weight:700;font-size:.8rem;line-height:1;vertical-align:-.15rem}
+h2{font-size:1.3rem;line-height:1.25;margin:0}h3{font-size:1.05rem;margin:0}h4{font-size:.95rem;margin:0}
+.hd2,main>h2{margin:2.8rem 0 .8rem;padding-top:1.2rem;border-top:1px solid var(--line)}
+.hd1{margin:2.4rem 0 .6rem}.hd1 h1{font-size:1.45rem;margin:0}
+.hd3{margin:1.8rem 0 .5rem}.hd4{margin:1.4rem 0 .4rem}
+p{margin:.7rem 0}ul,ol{padding-left:1.4rem;margin:.6rem 0}li{margin:.3rem 0}
+a{color:var(--acc)}hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+code{font:.86em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--line);padding:.08em .32em;border-radius:4px}
+pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.8rem;overflow:auto}pre code{background:none;padding:0}
+blockquote{margin:.8rem 0;padding:.1rem 1rem;border-left:3px solid var(--line);color:var(--mute)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:.88rem;line-height:1.45;min-width:100%}
+th,td{border-bottom:1px solid var(--line);padding:.45rem .6rem;text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:.78rem;text-transform:uppercase;letter-spacing:.03em}
+td.cc{width:2.2rem;padding:.35rem .2rem;border-bottom-color:transparent}
+tr.boxrow td{border-bottom:0;padding-top:0}
+.blk{position:relative;border-radius:6px}
+.cb{width:1.6rem;height:1.6rem;border-radius:50%;border:1.5px solid var(--acc);background:var(--card);color:var(--acc);cursor:pointer;font-size:.85rem;font-weight:700;line-height:1;padding:0;opacity:.55}
+.blk>.cb{position:absolute;right:-2.2rem;top:.15rem}
+li li.blk>.cb{top:0}
+.blk:hover>.cb,tr.blk:hover .cb,.cb:focus,.blk.has>.cb,tr.blk.has .cb{opacity:1}
+.cb:hover{background:var(--acc);color:#fff}
+.blk.has>.cb,tr.blk.has .cb{background:var(--acc);color:#fff}
+div.blk.has,li.blk.has>.tx{background:var(--mark);box-shadow:0 0 0 .3rem var(--mark);border-radius:3px}
+tr.blk.has>td{background:var(--mark)}
+@media (max-width:52rem){main{padding-right:0}.blk>.cb{position:static;float:right;margin:0 0 .2rem .4rem}}
+.box{margin:.45rem 0 .9rem;font-weight:400;font-size:1rem}
+.box small{color:var(--mute);font-size:.72rem}
+textarea{width:100%;font:inherit;font-weight:400;font-size:.92rem;line-height:1.45;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.5rem .65rem;resize:vertical}
+textarea:focus{outline:2px solid var(--acc);outline-offset:1px;border-color:transparent}
+.dec{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1rem 1.1rem;margin:1rem 0}
+.dec.done{border-color:var(--ok)}
+.dec h3{margin:0 0 .3rem;font-size:1rem}.dec p{margin:.2rem 0 .7rem;color:var(--mute);font-size:.92rem}
+.did{display:inline-block;background:var(--accbg);color:var(--acc);border-radius:5px;padding:0 .4rem;font-size:.78rem;margin-right:.3rem}
+.dec.done .did{background:var(--ok);color:#fff}
+.opt{display:flex;gap:.6rem;align-items:flex-start;padding:.45rem .6rem;border-radius:8px;cursor:pointer;font-size:.95rem}
+.opt:hover{background:var(--accbg)}.opt input{margin-top:.4rem;accent-color:var(--acc)}
+.rec{font-style:normal;font-size:.7rem;color:var(--ok);border:1px solid var(--ok);border-radius:4px;padding:0 .3rem;white-space:nowrap}
+.note{margin-top:.5rem;font-size:.88rem}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:.7rem 1rem;display:flex;gap:1rem;align-items:center;justify-content:center;flex-wrap:wrap;font-size:.9rem;z-index:5}
+.bar span{color:var(--mute)}
+button.b{font:inherit;font-size:.9rem;border-radius:8px;padding:.5rem 1rem;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+button.b.p{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.b:hover{filter:brightness(1.08)}
+button.link{background:none;border:0;color:var(--mute);font:inherit;font-size:.8rem;text-decoration:underline;cursor:pointer;padding:0}
+.sheet{position:fixed;inset:0;display:none;background:rgba(0,0,0,.5);z-index:10;align-items:center;justify-content:center;padding:1rem}
+.sheet.on{display:flex}
+.card{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:14px;width:min(44rem,100%);max-height:92vh;overflow:auto;padding:1.3rem 1.4rem}
+.card h2{margin:0 0 .5rem;padding:0;border:0;font-size:1.25rem}
+.card .next{background:var(--accbg);border-radius:10px;padding:.8rem 1rem;margin:.7rem 0 1rem}
+.card .next ol{margin:0;padding-left:1.3rem}
+.card label{display:block;font-size:.8rem;color:var(--mute);margin-bottom:.3rem}
+.card textarea{height:38vh;font:.8rem/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.card .row{display:flex;gap:.6rem;align-items:center;justify-content:space-between;margin-top:.8rem;flex-wrap:wrap}
+kbd{font:inherit;font-size:.85em;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 .3em;background:var(--bg)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav><b>Contents</b>{{TOC}}</nav>
+<main>
+<h1>{{TITLE}}</h1>
+<div class="meta">Built {{BUILT}}</div>
+<div class="how"><b class="t">How to give feedback on this page</b>
+<ol>
+<li><b>Decisions</b> are the boxes at the top. One option is marked <em class="rec">recommended</em>, but nothing is chosen until you choose it. Anything you leave unanswered stays open; it is not treated as a yes.</li>
+<li><b>Comment on anything</b>: press the <span class="plus">+</span> next to any heading, paragraph, bullet or table row and type.</li>
+<li><b>When you are finished</b>, press the blue button at the bottom. It copies everything you wrote so you can paste it into your chat with the assistant.</li>
+</ol>
+Your notes are saved in this browser as you type, so you can close the page and come back. Nothing leaves this page until you paste it somewhere yourself.</div>
+{{BODY}}
+<h2 id="general">Anything else</h2>
+<textarea id="gen" rows="3" placeholder="General comments that do not belong to one place"></textarea>
+</main>
+</div>
+<div class="bar"><span id="tally"></span><button class="b p" id="done">I'm finished: copy my feedback</button></div>
+<div class="sheet" id="sheet"><div class="card" role="dialog" aria-labelledby="sh">
+<h2 id="sh"></h2>
+<div id="smsg"></div>
+<div class="next"><ol>
+<li>Go back to the chat where the assistant gave you this page.</li>
+<li>Paste (<kbd>⌘V</kbd> on a Mac, <kbd>Ctrl+V</kbd> on a PC) and send.</li>
+</ol></div>
+<label for="out">This is exactly what gets pasted:</label>
+<textarea id="out" readonly></textarea>
+<div class="row"><span><button class="b" id="again">Copy again</button> <button class="b" id="save">Save as a file instead</button></span><button class="b p" id="close">Back to the page</button></div>
+<div class="row"><button class="link" id="clear">Erase all my notes and answers on this page</button></div>
+</div></div>
+<script>
+const DOC={{DOC}};
+const KEY='review:'+DOC.title;
+let st={c:{},d:{},g:''};
+try{st=Object.assign(st,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const grow=t=>{t.style.height='auto';t.style.height=t.scrollHeight+2+'px'};
+let saveOK=true;
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(st));saveOK=true}catch(e){saveOK=false}tally()}
+
+$$('.blk').forEach(b=>{
+  const row=b.tagName==='TR';
+  const btn=document.createElement('button');btn.className='cb';btn.type='button';btn.textContent='+';
+  btn.title='Comment on this';btn.setAttribute('aria-label','Comment on '+b.dataset.label);
+  if(row){const td=document.createElement('td');td.className='cc';td.append(btn);b.append(td)}else b.prepend(btn);
+  let holder=null;
+  const open=focus=>{
+    if(holder){const t=$('textarea',holder);if(focus&&!t.value){holder.remove();holder=null;return}if(focus)t.focus();return}
+    const box=document.createElement('div');box.className='box';
+    const t=document.createElement('textarea');t.rows=2;t.placeholder='Type your comment here';
+    t.value=(st.c[b.dataset.key]||{}).text||'';
+    t.oninput=()=>{const v=t.value.trim();
+      if(v)st.c[b.dataset.key]={label:b.dataset.label,snip:b.dataset.snip,text:v};else delete st.c[b.dataset.key];
+      b.classList.toggle('has',!!v);grow(t);persist()};
+    const s=document.createElement('small');s.textContent='Saved as you type · '+b.dataset.label;
+    box.append(t,s);
+    if(row){holder=document.createElement('tr');holder.className='boxrow';const td=document.createElement('td');
+      td.colSpan=b.children.length;td.append(box);holder.append(td);b.after(holder)}
+    else{holder=box;const nested=$(':scope>ul,:scope>ol',b);nested?b.insertBefore(box,nested):b.append(box)}
+    grow(t);if(focus)t.focus()};
+  btn.onclick=()=>open(true);
+  if(st.c[b.dataset.key]){b.classList.add('has');open(false)}
+});
+
+$$('.dec').forEach(el=>{
+  const d=DOC.decisions.find(x=>x.id===el.dataset.id), s=st.d[d.id]||{};
+  const radios=$$('input',el), note=$('.note',el);
+  const idx=s.answer?d.opts.indexOf(s.answer):-1;
+  if(idx>=0)radios[idx].checked=true;
+  note.value=s.note||'';el.classList.toggle('done',idx>=0);
+  const upd=()=>{const r=radios.find(x=>x.checked), cur=st.d[d.id]||{};
+    st.d[d.id]={answer:r?d.opts[+r.value]:(cur.answer||''),note:note.value.trim()};
+    el.classList.toggle('done',!!r);grow(note);persist()};
+  radios.forEach(r=>r.onclick=upd);note.oninput=upd;if(note.value)grow(note);
+});
+
+const gen=$('#gen');gen.value=st.g||'';gen.oninput=()=>{st.g=gen.value;persist()};
+
+const answered=d=>{const s=st.d[d.id]||{};return !!s.answer&&d.opts.includes(s.answer)};
+function counts(){return{nd:DOC.decisions.length,a:DOC.decisions.filter(answered).length,
+  nc:Object.keys(st.c).length+((st.g||'').trim()?1:0)}}
+function tally(){
+  const {nd,a,nc}=counts();
+  $('#tally').textContent=(nd?a+' of '+nd+' decisions answered · ':'')+nc+(nc===1?' comment':' comments')+' so far'+(saveOK?'':' · NOT SAVING: this browser is blocking storage, so copy your feedback before closing');
+  $$('nav a').forEach(l=>{const h=document.getElementById(l.getAttribute('href').slice(1));if(!h)return;
+    let n=h,has=false;
+    do{if(n.matches('.has,.done')||$('.has,.done',n)){has=true;break}n=n.nextElementSibling}while(n&&!n.matches('.hd2,main>h2'));
+    l.classList.toggle('has',has)});
+}
+
+function feedback(){
+  const L=['FEEDBACK ON: '+DOC.title,'Document built '+DOC.built+', version '+DOC.version,''];
+  if(DOC.decisions.length){
+    L.push('DECISIONS','Only decisions marked ANSWERED have been decided. Every other decision is still OPEN: do not act on it, and do not treat the recommended option as chosen.','');
+    DOC.decisions.forEach(d=>{const s=st.d[d.id]||{};
+      L.push(d.id+'. '+d.title);
+      if(answered(d))L.push('  ANSWERED: '+s.answer+(s.answer===d.opts[d.default]?'  [the recommended option]':'  [not the recommended option]'));
+      else{L.push('  OPEN, not answered. (Recommended was: '+d.opts[d.default]+')');
+        if(s.answer)L.push('  An earlier answer no longer matches any option on this version of the page: '+s.answer)}
+      if(s.note)L.push('  Note: '+s.note);
+      L.push('')})}
+  const live=new Set($$('.blk').map(b=>b.dataset.key));
+  const here=$$('.blk').filter(b=>st.c[b.dataset.key]).map(b=>st.c[b.dataset.key]);
+  const gone=Object.keys(st.c).filter(k=>!live.has(k)).map(k=>st.c[k]);
+  const put=c=>L.push('['+c.label+'] "'+c.snip+'"',...c.text.split('\n').map(x=>'  '+x),'');
+  if(here.length){L.push('COMMENTS (in document order; each quotes the start of the passage it is about)','');here.forEach(put)}
+  if(gone.length){L.push('COMMENTS ON TEXT THAT HAS SINCE CHANGED','');gone.forEach(put)}
+  if((st.g||'').trim())L.push('GENERAL','',st.g.trim(),'');
+  const {a,nc}=counts();
+  if(!a&&!nc)L.push('No comments and no decisions answered. Nothing has been approved.');
+  return L.join('\n').trim()+'\n';
+}
+async function finish(){
+  const t=feedback(), o=$('#out'), {nd,a,nc}=counts();
+  o.value=t;$('#sheet').classList.add('on');
+  let ok=false;
+  try{await navigator.clipboard.writeText(t);ok=true}catch(e){o.focus();o.select();try{ok=document.execCommand('copy')}catch(e2){}}
+  $('#sh').textContent=ok?'✓ Your feedback is copied':'Almost there: copy the text below';
+  let m=ok?'':'<p>Your browser would not copy it automatically. Click in the box below, select everything (<kbd>⌘A</kbd> or <kbd>Ctrl+A</kbd>) and copy (<kbd>⌘C</kbd> or <kbd>Ctrl+C</kbd>).</p>';
+  if(!a&&!nc)m+='<p>You have not answered or commented on anything yet, so this approves nothing.</p>';
+  else if(nd&&a<nd)m+='<p>'+(nd-a)+' of '+nd+' decisions are unanswered. They stay open: the assistant is told not to act on them.</p>';
+  $('#smsg').innerHTML=m;
+  if(!ok){o.focus();o.select()}
+}
+$('#done').onclick=finish;$('#again').onclick=finish;
+$('#close').onclick=()=>$('#sheet').classList.remove('on');
+$('#sheet').onclick=e=>{if(e.target.id==='sheet')$('#sheet').classList.remove('on')};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#sheet').classList.remove('on')});
+$('#save').onclick=()=>{const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([feedback()],{type:'text/plain'}));
+  a.download='feedback-'+DOC.title.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+DOC.version+'.txt';a.click()};
+$('#clear').onclick=()=>{if(confirm('Erase all your notes and answers on this page? This cannot be undone.')){try{localStorage.removeItem(KEY)}catch(e){}location.reload()}};
+tally();
+</script>
+</body>
+</html>

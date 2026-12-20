@@ -5,31 +5,33 @@
 #
 # The value of this script is NOT the generic checks below — it's the
 # project-specific ones YOU add. Encode every load-bearing invariant (from your
-# CLAUDE.md / spec) and every fixed bug as a greppable check so they can't
-# silently regress. Generic linting lives in your linter/test runner; this script
+# CLAUDE.md / spec). After a bug, add a check only where it would catch that
+# mistake coming back, and record beside it why it exists. Generic linting lives in your linter/test runner; this script
 # checks what those can't see: architecture rules, design conventions, invariants,
 # and known-bug regression guards.
 #
 # This script is the MACHINE-CHECK layer. The terse guardrail belongs in CLAUDE.md;
 # the full story behind a guard — root cause, the fixes that did NOT work, the why —
-# belongs in a wiki incident/decision page (llm-wiki-kickoff.md §2.4). Keep the three
+# belongs in a wiki incident/decision page (llm-wiki-kickoff.md, section 3). Keep the three
 # layers distinct: guardrail → CLAUDE.md, grep → here, story → wiki.
 #
 # Run:   bash scripts/audit.sh        (some sandboxes deny `chmod +x`; bash works)
 # Skip a slow step:  AUDIT_SKIP_BUILD=1 bash scripts/audit.sh
 #   (also AUDIT_SKIP_SCA=1 — the network-bound dependency-vulnerability scan, §DEPENDENCY VULNERABILITIES)
-# Exit:  0 = clean, 1 = one or more WARN/FAIL.
+# Exit:  0 = nothing FAILED (warnings are printed and do not fail the run), 1 = one or more FAIL.
+#        The same result is used locally and in CI (templates/ci-audit.yml).
 # ─────────────────────────────────────────────────────────────────────────────
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-TMP="${TMPDIR:-/tmp}"            # $TMPDIR is sandbox-writable; /tmp may not be
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/audit.XXXXXX")" || { echo "audit: cannot create a temp directory"; exit 1; }
+trap 'rm -rf "$TMP"' EXIT    # one private directory per run, so two audits at once cannot overwrite each other's evidence
 
 # Resolve the always-loaded contract file: CLAUDE.md OR AGENTS.md. Kit policy is "Claude reads
-# either" (kickoff §1.5 "On names", :764-765), and a project may keep AGENTS.md as the sole
-# physical file with CLAUDE.md merely symlinked to it (adoption :116-118). Prefer CLAUDE.md — a
+# either" (REFERENCE.md, "Wiki and knowledge"), and a project may keep AGENTS.md as the sole
+# physical file with CLAUDE.md merely symlinked to it (claude-project-adoption.md). Prefer CLAUDE.md — a
 # real file OR a symlink, since [ -f ] follows symlinks — else fall back to AGENTS.md. Keeps this
-# audit concordant with scripts/kit-conformance.sh, which resolves the same pair (§9.1 item O).
+# audit consistent whichever name the contract file uses.
 if [ -f "$ROOT/CLAUDE.md" ]; then
     CONTRACT_MD="$ROOT/CLAUDE.md"; CONTRACT_NAME="CLAUDE.md"
 elif [ -f "$ROOT/AGENTS.md" ]; then
@@ -58,9 +60,48 @@ PASS=0; WARN=0; FAIL=0; overall=0
 GUARDS_TOTAL=0; GUARDS_ROTTED=0; GUARDS_ROTTED_LIST=""
 
 pass()    { echo "  ✓  $1"; PASS=$((PASS+1)); }
-warn()    { echo "  ⚠  $1"; WARN=$((WARN+1)); overall=1; }
+warn()    { echo "  ⚠  $1"; WARN=$((WARN+1)); }
 fail()    { echo "  ✗  $1"; FAIL=$((FAIL+1)); overall=1; }
 section() { echo; echo "── $1 ──────────────────────────────────"; }
+
+# Is <literal> part of an entry in the named permissions list of a settings file?
+#   list = ask | deny | allow | gate (ask or deny). Whitespace-insensitive.
+# Looking in the right list matters: a rule sitting under "allow" is the opposite of a gate, and a
+# text search over the whole file cannot tell the difference. Returns 2 if the file is unreadable.
+perm_has() {  # perm_has <settings.json> <list> <literal>
+    python3 -c '
+import json, sys
+try: p = json.load(open(sys.argv[1])).get("permissions", {})
+except Exception: sys.exit(2)
+n = lambda s: "".join(str(s).split())
+keys = ["ask", "deny"] if sys.argv[2] == "gate" else [sys.argv[2]]
+want = n(sys.argv[3])
+sys.exit(0 if any(want in n(e) for k in keys for e in p.get(k, [])) else 1)' "$1" "$2" "$3" 2>/dev/null
+}
+
+# Is <rule> exactly an entry of the named list (whitespace aside)? Used wherever a whole rule is
+# claimed to be wired. Why it exists: perm_has matches a PART of an entry, so `Bash(gitpush *)`
+# (no such rule) was reported as wired because it is contained in `Bash(git push *)` once spaces
+# are removed (outside review, 2026-12-19). perm_has stays for deliberate prefix hints only.
+perm_is() {  # perm_is <settings.json> <list> <rule>
+    python3 -c '
+import json, sys
+try: p = json.load(open(sys.argv[1])).get("permissions", {})
+except Exception: sys.exit(2)
+n = lambda s: " ".join(str(s).split())
+keys = ["ask", "deny"] if sys.argv[2] == "gate" else [sys.argv[2]]
+sys.exit(0 if any(n(sys.argv[3]) == n(e) for k in keys for e in p.get(k, [])) else 1)' "$1" "$2" "$3" 2>/dev/null
+}
+
+# Does the source directory exist? Use as a gate, like guarded():  src_scanned "<what>" && { check }.
+# Why it exists: every check that greps $SRC discarded grep's error, so with no directory at $SRC
+# (the default is "$ROOT/src") each one reported a pass having read nothing (outside review,
+# 2026-12-19). A check that read nothing prints SKIPPED, which is not a pass.
+src_scanned() {  # src_scanned "<what>"
+    [ -d "$SRC" ] && [ -r "$SRC" ] && return 0
+    echo "  ·  $1 — SKIPPED (no source directory at ${SRC#"$ROOT"/}; point SRC at the code, top of this script): not a pass"
+    return 1
+}
 
 # Run a build/lint/test command; FAIL (with tail of output) if it exits nonzero.
 run_tool() {  # run_tool "<label>" "<shell command>"
@@ -72,11 +113,11 @@ run_tool() {  # run_tool "<label>" "<shell command>"
     fi
 }
 
-# ── Anchor-checked safeguard (rot-proof guards — kickoff §1.6, ROADMAP item H) ───────────────
+# ── Anchor-checked safeguard (rot-proof guards — REFERENCE.md, "Checks, audit and CI") ───────────────
 # A safeguard is a grep, and a grep rots SILENTLY. An "absent from file.x" guard keeps returning
 # green after someone renames file.x or refactors the thing away — it protects nothing but still
 # READS as protection. That is worse than no guard: false confidence (a check that no longer runs
-# is just prose — §1.3a). `guarded` fixes it: a guard declares the ANCHOR it depends on and this
+# is just prose — kickoff "Rules that hold throughout", rule 6). `guarded` fixes it: a guard declares the ANCHOR it depends on and this
 # helper confirms the anchor still RESOLVES before the real check runs. Use it as a GATE clause,
 # so the guard body stays plain shell (no eval-string quoting):
 #
@@ -90,7 +131,7 @@ run_tool() {  # run_tool "<label>" "<shell command>"
 #                  table/column name, a marker) — the finer anchor; '' = file-existence only.
 #
 # Anchor present → returns 0, the { real check } runs and pass/warn/fails as designed.
-# Anchor GONE    → WARNs loudly ("lost its anchor — re-point it or retire it") and returns 1, so
+# Anchor GONE    → FAILs loudly ("lost its anchor — re-point it or retire it") and returns 1, so
 #                  the body is SKIPPED. A missing anchor never reads as pass — that is the point.
 # Either way the call is tallied for the SAFEGUARD SELF-CHECK roll-up below.
 #
@@ -103,13 +144,13 @@ guarded() {  # "<what>" "<anchor-file>" "<symbol|''>"   (use as: guarded ... && 
     case "$afile" in /*) apath="$afile" ;; *) apath="$ROOT/$afile" ;; esac
     GUARDS_TOTAL=$((GUARDS_TOTAL+1))
     if [ ! -e "$apath" ]; then
-        warn "safeguard for $what has lost its anchor ($afile) — re-point it or retire it (rotted, NOT passed; kickoff §1.6)"
+        fail "safeguard for $what has lost its anchor ($afile) — re-point it or retire it (rotted, NOT passed; REFERENCE.md, 'Checks, audit and CI')"
         GUARDS_ROTTED=$((GUARDS_ROTTED+1)); GUARDS_ROTTED_LIST="$GUARDS_ROTTED_LIST
        - $what  (anchor: $afile)"
         return 1
     fi
     if [ -n "$asym" ] && ! grep -qF -- "$asym" "$apath" 2>/dev/null; then
-        warn "safeguard for $what has lost its anchor ($afile:$asym) — re-point it or retire it (rotted, NOT passed; kickoff §1.6)"
+        fail "safeguard for $what has lost its anchor ($afile:$asym) — re-point it or retire it (rotted, NOT passed; REFERENCE.md, 'Checks, audit and CI')"
         GUARDS_ROTTED=$((GUARDS_ROTTED+1)); GUARDS_ROTTED_LIST="$GUARDS_ROTTED_LIST
        - $what  (anchor: $afile:$asym)"
         return 1
@@ -145,7 +186,7 @@ section "INVARIANTS (from your CLAUDE.md / spec)"
 #   [ -n "$hits" ] && { fail "<invariant> violated"; echo "$hits" | sed 's/^/       /'; } \
 #                   || pass "<invariant> holds"
 #
-# ANCHOR any guard that asserts a bad pattern is ABSENT from a SPECIFIC file (kickoff §1.6). Such a
+# ANCHOR any guard that asserts a bad pattern is ABSENT from a SPECIFIC file (REFERENCE.md, "Checks, audit and CI"). Such a
 # guard rots SILENTLY: rename the file and the grep matches nothing, so it passes GREEN forever
 # while protecting nothing. Wrap it in guarded() (defined at the top of this script) — the guard
 # runs only while its anchor resolves, and WARNs loudly (never passes) once the anchor is gone:
@@ -189,7 +230,7 @@ section "INVARIANTS (from your CLAUDE.md / spec)"
 #                          || pass "diagnostic log is write-only from the engine"
 #   }
 #
-# 4. Single-source derived value — a value the API layer computes (kickoff Principle 1)
+# 4. Single-source derived value — a value the API layer computes
 #    must not be re-derived in the client, or the two drift. Name the server field,
 #    then flag a client-side re-computation of it. (Only for a client/server split.)
 #   redrv=$(grep -rnE '<client re-deriving a server-owned value>' "$UI" 2>/dev/null || true)
@@ -207,7 +248,7 @@ section "INVARIANTS (from your CLAUDE.md / spec)"
 #                    || pass "[fact] corrected value holds"
 #   NOTE: greps catch only the *literal* form. A banned *concept* returns as a paraphrase no
 #   regex matches — list those semantic invariants here as comments and verify them with a
-#   read / LLM-judge pass (see the kickoff "content / editorial projects" appendix).
+#   read / LLM-judge pass (see REFERENCE.md, "Wiki and knowledge").
 # ═══════════════════════════════════════════════════════════════════════════
 warn "INVARIANT checks not configured — encode your CONTRACT/spec rules here"
 
@@ -217,10 +258,14 @@ section "SECURITY"
 # queries only (no value interpolation/concat into SQL); no unexpected outbound
 # network for an offline-by-design app; safe deserialization; authz on mutations.
 # ═══════════════════════════════════════════════════════════════════════════
-secrets=$(grep -rniE '(secret|password|api[_-]?key|access_token)\s*[:=]\s*["'\''][A-Za-z0-9_\-]{8,}' "$SRC" "$ROOT/README.md" 2>/dev/null \
+sec_targets=(); sec_note=""
+src_scanned "hardcoded-secret and high-entropy scans of the source" && sec_targets+=("$SRC") || sec_note=" in README.md (the source was not scanned)"
+[ -f "$ROOT/README.md" ] && sec_targets+=("$ROOT/README.md")
+if [ "${#sec_targets[@]}" -gt 0 ]; then
+secrets=$(grep -rniE '(secret|password|api[_-]?key|access_token)\s*[:=]\s*["'\''][A-Za-z0-9_\-]{8,}' "${sec_targets[@]}" 2>/dev/null \
           | grep -vE '= *""|= *None|= *null|getenv|environ|process\.env|^\s*[^:]+:[0-9]+:\s*(#|//)' || true)
-[ -n "$secrets" ] && { warn "possible hardcoded secret(s) — verify these are not real"; echo "$secrets" | sed 's/^/       /'; } \
-                  || pass "no obvious hardcoded secrets"
+[ -n "$secrets" ] && { warn "possible hardcoded secret(s) — verify these are not real"; echo "$secrets" | cut -d: -f1,2 | sort -u | sed 's/^/       /'; echo "       (the matched text is deliberately not printed, so a real secret cannot reach a transcript or CI log)"; } \
+                  || pass "no obvious hardcoded secrets$sec_note"
 
 # Entropy pass — the grep above is PREFIX-BOUND: it only fires on a secret wearing a
 # `key = "..."` label. A BARE credential — a token pasted with no assignment — sails past
@@ -240,7 +285,7 @@ entropy_hits=$(grep -rnoaE --exclude-dir='.git' --exclude-dir='node_modules' \
                    --exclude-dir='dist' --exclude-dir='build' \
                    --exclude='*.min.*' --exclude='*.map' \
                    --exclude='*.lock' --exclude='*-lock.json' --exclude='*.sum' \
-                   '[A-Za-z0-9+/=_-]{20,}' "$SRC" "$ROOT/README.md" 2>/dev/null \
+                   '[A-Za-z0-9+/=_-]{20,}' "${sec_targets[@]}" 2>/dev/null \
                | grep -viE ':[0-9a-f]{40}$|:[0-9a-f]{64}$|:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$|example|changeme|placeholder|redacted|dummy|sample|xxxx+|your[_-]?(key|token|secret|pass)' \
                | awk -F: '
                    { tok=$NF; loc=substr($0,1,length($0)-length(tok)-1); n=length(tok)
@@ -249,19 +294,22 @@ entropy_hits=$(grep -rnoaE --exclude-dir='.git' --exclude-dir='node_modules' \
                      for (i=1;i<=n;i++){ c=substr(tok,i,1); f[c]++ }
                      H=0; for (c in f){ p=f[c]/n; H-=p*(log(p)/log(2)) }
                      thresh=(tok ~ /^[0-9a-f]+$/ ? 3.0 : 4.5)
-                     if (H>=thresh) printf "%s  (entropy %.1f)  %s\n", loc, H, tok }' \
+                     if (H>=thresh) printf "%s  (entropy %.1f)\n", loc, H }' \
                | head -20 || true)
 [ -n "$entropy_hits" ] && { warn "high-entropy string(s) — possible UNLABELED secret (heuristic; verify, then allowlist any git-SHA/UUID/placeholder false positive)"; echo "$entropy_hits" | sed 's/^/       /'; } \
-                       || pass "no high-entropy strings resembling an unlabeled secret"
+                       || pass "no high-entropy strings resembling an unlabeled secret$sec_note"
+fi
 
 # Path traversal — untrusted input (a request/upload filename) used in a filesystem
 # path without basename-sanitizing. Heuristic + framework-specific; annotate a
 # verified-safe call with  path-ok . Tune the patterns to your stack.
+src_scanned "untrusted-filename-in-path scan" && {
 traversal=$(grep -rnE '(open|write_bytes|save|Path|os\.path\.join|join)\([^)]*\b(request|upload|file|params|args|user)[A-Za-z_.]*\b' "$SRC" 2>/dev/null \
             | grep -iE 'filename|file_name|\.name|path' \
             | grep -vE 'path-ok|basename|secure_filename|_safe_name|sanitiz' || true)
 [ -n "$traversal" ] && { warn "untrusted filename in a filesystem path — sanitize to a basename (traversal)"; echo "$traversal" | sed 's/^/       /' | head -20; } \
                     || pass "no obvious untrusted-filename-in-path"
+}
 
 # Offline / air-gapped / privacy-first target: no CDN-loaded assets in markup — they
 # break with no internet and phone home. Opt-in via OFFLINE_ASSETS. annotate an
@@ -275,7 +323,7 @@ if [ -n "$OFFLINE_ASSETS" ]; then
 fi
 
 # ═══════════════════════════════════════════════════════════════════════════
-section "PERMISSION FLOOR (deny-list drift + canaries — kickoff Part 0, templates/README steps 6-7)"
+section "PERMISSION FLOOR (deny-list drift + canaries — kickoff 'Step 0. Machine-level safety (once per computer)')"
 # A deny rule is a boundary only while it (a) still exists where enforcement reads it and
 # (b) actually fires. Both rot silently: the managed floor is a hand-placed root-owned file
 # that never updates itself when the kit's template improves (drift), and rules can be
@@ -284,9 +332,9 @@ section "PERMISSION FLOOR (deny-list drift + canaries — kickoff Part 0, templa
 # (a) — PRESENCE and DRIFT — statically. It cannot check (b): a permission rule is evaluated
 # on the agent's TOP-LEVEL command string, so any probe run from inside this script is
 # invisible to enforcement and proves nothing. (b) is the agent-run live-fire protocol —
-# templates/README install steps 6-7: canary probes in main loop + subagent + excluded
+# kickoff Step 0, items 5 to 7: canary probes in main loop + subagent + excluded
 # context, plus the "verify it flows" push canary. Run it at install and after every
-# Claude Code upgrade; record the result in HARNESS_LOG.md.
+# Claude Code upgrade; report the result in the session.
 #
 # The floor patterns below are the credential-MATERIALIZATION family — commands whose
 # output IS a live credential. Grep is fixed-string on FULL RULE LITERALS on purpose:
@@ -298,7 +346,7 @@ if [ -f "$CLAUDE_SETTINGS" ]; then
     floor_missing=""
     old_ifs=$IFS; IFS='|'
     for p in $FLOOR_PATTERNS; do
-        grep -qF "$p" "$CLAUDE_SETTINGS" 2>/dev/null || floor_missing="$floor_missing '$p'"
+        perm_has "$CLAUDE_SETTINGS" deny "$p" || floor_missing="$floor_missing '$p'"
     done
     IFS=$old_ifs
     if [ -z "$floor_missing" ]; then
@@ -307,13 +355,13 @@ if [ -f "$CLAUDE_SETTINGS" ]; then
         warn "credential-print deny/canary rule(s) missing from .claude/settings.json:$floor_missing — reseed from templates/project.settings.json (a credential printed to a transcript can't be un-leaked; 2026-07-08 incident)"
     fi
 else
-    echo "  ·  no .claude/settings.json — per-repo floor unadopted (kit-conformance FAILs this; not re-scored here)"
+    echo "  ·  no .claude/settings.json — no project-level rules to check"
 fi
 
 # Managed-floor drift: the template in git improves; the installed root-owned copy doesn't
 # follow. World-readable, so WHEN readable we diff the critical family. Absent (CI, or an
-# unfloored machine) → non-scoring note, mirroring kit-conformance's SKIP ≠ PASS stance.
-MANAGED_FLOOR="${AUDIT_MANAGED_FILE:-}"   # test seam, mirrors CONFORMANCE_MANAGED_FILE
+# unfloored machine) → non-scoring note: SKIPPED is not PASS.
+MANAGED_FLOOR="${AUDIT_MANAGED_FILE:-}"   # test seam
 if [ -z "$MANAGED_FLOOR" ]; then
     for m in "/Library/Application Support/ClaudeCode/managed-settings.json" \
              "/etc/claude-code/managed-settings.json"; do
@@ -324,59 +372,60 @@ if [ -n "$MANAGED_FLOOR" ] && [ -r "$MANAGED_FLOOR" ]; then
     drift_missing=""
     old_ifs=$IFS; IFS='|'
     for p in $FLOOR_PATTERNS; do
-        grep -qF "$p" "$MANAGED_FLOOR" 2>/dev/null || drift_missing="$drift_missing '$p'"
+        perm_has "$MANAGED_FLOOR" deny "$p" || drift_missing="$drift_missing '$p'"
     done
     IFS=$old_ifs
     # the excluded-canary needs BOTH halves to mean anything: the deny rule and the exclusion entry
-    grep -qF "Bash(kit-canary-excluded*" "$MANAGED_FLOOR" 2>/dev/null || drift_missing="$drift_missing 'Bash(kit-canary-excluded*'"
+    perm_has "$MANAGED_FLOOR" deny "Bash(kit-canary-excluded*" || drift_missing="$drift_missing 'Bash(kit-canary-excluded*'"
     grep -qF "kit-canary-excluded *" "$MANAGED_FLOOR" 2>/dev/null || drift_missing="$drift_missing 'excludedCommands: kit-canary-excluded *'"
     if [ -z "$drift_missing" ]; then
         pass "installed managed floor carries the credential-print deny family + canaries ($MANAGED_FLOOR)"
     else
-        warn "installed managed floor has DRIFTED — missing:$drift_missing — re-install from templates/managed-settings.template.json (root-owned files don't update themselves; Part 0)"
+        warn "installed managed floor has DRIFTED — missing:$drift_missing — re-install from templates/managed-settings.template.json (root-owned files don't update themselves; kickoff 'Step 0. Machine-level safety (once per computer)')"
     fi
 else
     echo "  ·  managed floor not readable from here (CI, or machine not floored) — confirm via '/status'; SKIPPED ≠ PASS"
 fi
 
 # ═══════════════════════════════════════════════════════════════════════════
-section "ACTION-RISK GATES (deterministic enforcement — kickoff §1.3c)"
-# An action-risk table in CLAUDE.md (§1.5) classifies what the agent can do by reversibility × reach
+section "ACTION-RISK GATES (deterministic enforcement — kickoff 'Step 3. Who may push, merge, deploy or send')"
+# An action-risk table in CLAUDE.md (the "Hard rules" table in templates/CLAUDE.md) classifies what the agent can do by reversibility × reach
 # and maps the dangerous classes to ask/deny gates. But that table is PROSE, and prose is not a
-# boundary (§1.3a): a row marked ask/deny gates nothing until a real rule exists in .claude/settings.json.
+# boundary (kickoff "Rules that hold throughout", rule 6): a row marked ask/deny gates nothing until a real rule exists in .claude/settings.json.
 #
 # FIRST — settings.json must be STRICT JSON or Claude Code SILENTLY DROPS the whole file: every deny/ask
-# rule stops applying, with NO error (verified CC 2.1.201, 2026-07-06; defect §9.1; JSONC is #17968, open).
+# rule stops applying, with NO error (verified CC 2.1.201, 2026-07-06; kickoff "Rules that hold throughout", rule 1; JSONC is #17968, open).
 # A `//` comment is the usual cause. FAIL loudly so a comment added out of habit can't silently void the
 # floor. python3 is the strict-JSON proxy CC matches (rejects comments, trailing commas, bad syntax);
 # absent python3 → skip the check (never a false pass).
 #
 # THEN the COMMAND-PATTERN JOIN: the action-risk table (under `<!-- action-risk -->`, markdown — comments
 # are fine there) names each gate's EXACT rule in its last column; we confirm each is a real, comment-free
-# ask/deny entry in settings.json — proving the SPECIFIC dangerous command is gated. (The old design tagged
-# the settings rule with an inline `// action-risk` comment — which silently voided the file, §9.1.) WARN,
-# not FAIL — tier-aware: a project with no outward actions omits the table and this stays silent. NOTE
+# ask/deny entry in settings.json — read from the parsed permissions lists, so a rule under "allow" does
+# not count. (The old design tagged the settings rule with an inline `// action-risk` comment — which
+# silently voided the file.) A named rule that is missing, or sits under allow, is a FAIL: the
+# table promises a gate that is not there. A project with no outward actions omits the table and this stays silent. NOTE
 # (grep-limits, ~line 122): this proves the named rule EXISTS in settings, not that it is semantically the
 # right gate for the class — that is a read/judgment pass.
 # ═══════════════════════════════════════════════════════════════════════════
-ar_claude="$CONTRACT_MD"          # CLAUDE.md or AGENTS.md, resolved at top (§9.1 item O)
+ar_claude="$CONTRACT_MD"          # CLAUDE.md or AGENTS.md, resolved at top
 ar_settings="$ROOT/.claude/settings.json"
 if [ -f "$ar_settings" ] && command -v python3 >/dev/null 2>&1; then
     if python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$ar_settings" 2>/dev/null; then
-        pass ".claude/settings.json is strict-JSON loadable — Claude Code will apply its rules (§9.1)"
+        pass ".claude/settings.json is strict JSON, so Claude Code can load it. This does not show that its rules fire: that is shown only by the attempts in kickoff Step 2, item 8 (rule 1)"
     else
-        fail ".claude/settings.json is NOT strict JSON — Claude Code SILENTLY DROPS the whole file, so every deny/ask rule takes no effect (a // comment? verified CC 2.1.201; §9.1) — remove comments / fix the JSON"
+        fail ".claude/settings.json is NOT strict JSON — Claude Code SILENTLY DROPS the whole file, so every deny/ask rule takes no effect (a // comment? verified CC 2.1.201; kickoff 'Rules that hold throughout', rule 1) — remove comments / fix the JSON"
     fi
 fi
 # settings.local.json is per-machine + gitignored, so its VALIDITY is only checkable here, on this
-# machine, when it exists. The kit's own .example ships as JSONC — copied verbatim it is silently
-# void (§9.1) and nothing else would ever say so. WARN, not FAIL: the file is optional/advisory.
+# machine, when it exists. The kit's .example shipped as JSONC until December 2026 — copied verbatim it was silently
+# void and nothing else would ever say so. WARN, not FAIL: the file is optional/advisory.
 ar_settings_local="$ROOT/.claude/settings.local.json"
 if [ -f "$ar_settings_local" ] && command -v python3 >/dev/null 2>&1; then
     if python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$ar_settings_local" 2>/dev/null; then
-        pass ".claude/settings.local.json is strict-JSON loadable (§9.1)"
+        pass ".claude/settings.local.json is strict-JSON loadable (kickoff 'Rules that hold throughout', rule 1)"
     else
-        warn ".claude/settings.local.json is NOT strict JSON — Claude Code silently ignores it whole (copied the .example without stripping its // comments? templates/README.md step 3); its autoMode policy and any sandbox enable are NOT in effect"
+        warn ".claude/settings.local.json is NOT strict JSON — Claude Code silently ignores it whole (a // comment in it? REFERENCE.md, 'Strict JSON'); its autoMode policy and any sandbox enable are NOT in effect"
     fi
 fi
 if [ -f "$ar_claude" ] && grep -q '<!-- action-risk -->' "$ar_claude" 2>/dev/null; then
@@ -384,66 +433,131 @@ if [ -f "$ar_claude" ] && grep -q '<!-- action-risk -->' "$ar_claude" 2>/dev/nul
     ar_rules=$(awk '/<!-- action-risk -->/{f=1} f&&/^## /&&!/action-risk/{exit} f{print}' "$ar_claude" \
                | grep -oE '`[A-Za-z]+\([^`]*\)`' | tr -d '`' | sort -u)
     if [ -z "$ar_rules" ]; then
-        echo "  ·  action-risk table present but names no concrete Tool(...) rule to gate — fill the last column (§1.3c)"
+        echo "  ·  action-risk table present but names no concrete Tool(...) rule to gate — fill the last column (kickoff 'Step 3. Who may push, merge, deploy or send')"
     else
-        ar_set_norm=""
-        [ -f "$ar_settings" ] && ar_set_norm=$(grep -vE '^[[:space:]]*//' "$ar_settings" 2>/dev/null | tr -d '[:space:]' || true)
-        ar_missing=""
+        ar_missing=""; ar_allowed=""
         while IFS= read -r rule; do
             [ -z "$rule" ] && continue
-            rn=$(printf '%s' "$rule" | tr -d '[:space:]')
-            printf '%s' "$ar_set_norm" | grep -qF -- "$rn" || ar_missing="$ar_missing ${rule}"
+            if perm_is "$ar_settings" gate "$rule"; then :
+            elif perm_is "$ar_settings" allow "$rule"; then ar_allowed="$ar_allowed ${rule}"
+            else ar_missing="$ar_missing ${rule}"; fi
         done <<EOF
 $ar_rules
 EOF
-        if [ -z "$ar_missing" ]; then
-            pass "action-risk gates wired — every rule named in the CLAUDE.md table is a real ask/deny in .claude/settings.json (§1.3c)"
-        else
-            warn "action-risk table names rule(s) NOT wired into .claude/settings.json:${ar_missing} — described but not gated; prose is not a boundary (kickoff §1.3c)"
-        fi
+        [ -n "$ar_allowed" ] && fail "action-risk rule(s) sit under ALLOW in .claude/settings.json:${ar_allowed} — that permits the very action the table says is gated"
+        [ -n "$ar_missing" ] && fail "action-risk table names rule(s) NOT wired into .claude/settings.json:${ar_missing} — described but not gated; prose is not a boundary (kickoff 'Step 3. Who may push, merge, deploy or send')"
+        [ -z "$ar_missing$ar_allowed" ] && pass "action-risk gates wired — every rule named in the $CONTRACT_NAME table is an ask or deny entry in .claude/settings.json (kickoff 'Step 3. Who may push, merge, deploy or send')"
     fi
 else
-    echo "  ·  no action-risk table in CLAUDE.md (fine if the project acts only on its own code — §1.3c)"
+    echo "  ·  no action-risk table in CLAUDE.md (fine if the project acts only on its own code — kickoff 'Step 3. Who may push, merge, deploy or send')"
+fi
+
+# Pre-authorised actions (REFERENCE.md, 'Unattended running and reporting'). The owner may let one
+# exact command run without a prompt while away. Such a line must not outlive its date and must not be
+# a pattern: an expired or wildcard pre-authorisation is a standing permission nobody is watching.
+# Three further cases FAIL, each from the outside review of 2026-12-19, where an expired wildcard
+# written without backticks produced no failure and no warning:
+#   - a line that says "Pre-authorised until" but is not in the exact form, so nothing could check it;
+#   - a date that is not a real date (the comparison is on text, so 2026-13-45 never expired);
+#   - an allow entry that an ask rule also matches, with no dated line: what is left behind when the
+#     line is deleted and the allow entry is not.
+# What this still cannot do: revoke anything. It reports on the next run of the audit, not on the date.
+pa_live=""
+if [ -n "$CONTRACT_MD" ] && [ -f "$CONTRACT_MD" ]; then
+    pa_lines=$(grep -iE 'pre-authori[sz]ed until' "$CONTRACT_MD" 2>/dev/null | grep -v 'YYYY-MM-DD' || true)
+    if [ -n "$pa_lines" ]; then
+        pa_today=$(date +%F)
+        while IFS= read -r pa; do
+            [ -z "$pa" ] && continue
+            if ! printf '%s' "$pa" | grep -qE 'Pre-authorised until [0-9]{4}-[0-9]{2}-[0-9]{2}: `[A-Za-z]+\([^`]*\)`'; then
+                fail "pre-authorisation line is not in the exact form, so its date and rule cannot be checked: $(printf '%s' "$pa" | cut -c1-90) — write it as: Pre-authorised until <date>: \`Bash(exact command)\` — what it may act on (REFERENCE.md, 'Pre-authorised actions')"
+                continue
+            fi
+            pa_date=$(printf '%s' "$pa" | sed -E 's/.*Pre-authorised until ([0-9-]{10}).*/\1/')
+            pa_rule=$(printf '%s' "$pa" | sed -E 's/.*Pre-authorised until [0-9-]{10}: `([^`]*)`.*/\1/')
+            if ! python3 -c 'import datetime,sys; datetime.date(*map(int, sys.argv[1].split("-")))' "$pa_date" 2>/dev/null; then
+                fail "pre-authorisation has a date that is not a real date ($pa_date), so it can never expire: $pa_rule"
+            elif [ "$pa_date" \< "$pa_today" ]; then
+                fail "pre-authorisation expired on $pa_date and is still listed: $pa_rule — remove the line from $CONTRACT_NAME and the allow entry from .claude/settings.json"
+            elif printf '%s' "$pa_rule" | grep -q '\*'; then
+                fail "pre-authorisation contains a wildcard: $pa_rule — it must be one exact command"
+            elif [ -f "$ar_settings" ] && perm_is "$ar_settings" allow "$pa_rule"; then
+                pass "pre-authorised until $pa_date, exact and wired under allow: $pa_rule"
+                pa_live="$pa_live
+$pa_rule"
+                # ask is evaluated before allow (REFERENCE.md, "Layers, weakest to strongest"), so an ask rule
+                # that also matches may still prompt and stall the run. Untested either way: say so.
+                python3 -c '
+import fnmatch, json, sys
+n = lambda s: " ".join(str(s).split())
+p = json.load(open(sys.argv[1])).get("permissions", {})
+sys.exit(0 if any(fnmatch.fnmatchcase(n(sys.argv[2]), n(a)) for a in p.get("ask", [])) else 1)' "$ar_settings" "$pa_rule" 2>/dev/null \
+                    && echo "  ·  note: an ask rule also matches this command, and ask is evaluated before allow, so it may still prompt — run it once with the owner present before relying on it"
+            else
+                warn "pre-authorised action is not under allow in .claude/settings.json, so it will still prompt: $pa_rule"
+            fi
+        done <<EOF
+$pa_lines
+EOF
+    fi
+fi
+if [ -f "$ar_settings" ] && command -v python3 >/dev/null 2>&1; then
+    pa_orphans=$(python3 -c '
+import fnmatch, json, sys
+try: p = json.load(open(sys.argv[1])).get("permissions", {})
+except Exception: sys.exit(0)
+n = lambda s: " ".join(str(s).split())
+live = {n(x) for x in sys.argv[2].splitlines() if x.strip()}
+for e in p.get("allow", []):
+    if n(e) not in live and any(fnmatch.fnmatchcase(n(e), n(a)) for a in p.get("ask", [])):
+        print(n(e))' "$ar_settings" "$pa_live" 2>/dev/null || true)
+    if [ -n "$pa_orphans" ]; then
+        fail "allow entry that an ask rule also covers, with no dated pre-authorisation line in $CONTRACT_NAME: $(printf '%s' "$pa_orphans" | tr '\n' ' ')— a standing exception nobody is watching. The owner removes it from .claude/settings.json, or records it under 'Pre-authorised for unattended runs' with an end date"
+    fi
 fi
 
 # ═══════════════════════════════════════════════════════════════════════════
 section "GIT HYGIENE"
-# The kickoff's auto-commit Stop hook uses `git add -u` (tracked files only), so it
-# won't stage untracked secrets — but it can't catch a secret that was previously
-# committed and is already tracked. This is the backstop: a secret tracked in git
+# A pre-commit hook can refuse a newly staged secret, but it cannot catch one that was
+# committed earlier and is already tracked. This is the backstop: a secret tracked in git
 # is a FAIL. Also nudge toward committing in logical units. NOTE: running this whole
 # script as a CI step is the TOOL-AGNOSTIC enforcer — it fires no matter who committed
 # (a different LLM/tool, a human, or CI) and catches an already-committed secret a
-# client-side pre-commit hook never sees (which does NOT run in CI). See kickoff §1.3b.
+# client-side pre-commit hook never sees (which does NOT run in CI). See kickoff "Step 5. After the loop works", item 5.
 # ═══════════════════════════════════════════════════════════════════════════
 if git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
     # Tune the pattern to your project's secret files; cross-check denyWrite in
     # .claude/settings.json. A tracked secret means gitignore is incomplete.
-    tracked_secrets=$(git -C "$ROOT" ls-files | grep -iE '(^|/)(\.env($|\.)|secrets?/|.*\.pem$|.*\.key$|id_rsa|credentials)' || true)
+    # (.token, .p12, .pfx and id_ed25519 were added after the outside review of 2026-12-19 showed a
+    # tracked `session.token` passing. The list is still names only: a secret in a file with an
+    # ordinary name is not found here.)
+    tracked_secrets=$(git -C "$ROOT" ls-files | grep -iE '(^|/)(\.env($|\.)|secrets?/|.*\.pem$|.*\.key$|.*\.token$|.*\.p12$|.*\.pfx$|id_rsa|id_ed25519|credentials)' || true)
     [ -n "$tracked_secrets" ] && { fail "SECRET FILE TRACKED IN GIT — gitignore it + 'git rm --cached' now:"; echo "$tracked_secrets" | sed 's/^/       /'; } \
-                              || pass "no obvious secret files tracked"
+                              || pass "no tracked file has a secret-looking name (names only; contents are not read here)"
     # Settings guards WRITES but not secret READS? The sandbox is Bash-only and denyWrite
     # only blocks clobbering a secret — it does NOT stop the agent (or a native Read) from
     # reading .env/secrets and sending the contents off. The safety floor adds permission-
-    # layer Read denies for exactly this (kickoff §1.3a). WARN if settings exist but carry no
+    # layer Read denies for exactly this (kickoff "Step 2. The repository's settings"). WARN if settings exist but carry no
     # secret-Read deny — a project guarding writes but not reads is the #1 gap. Grep-only.
     settings_file="$ROOT/.claude/settings.json"
     if [ -f "$settings_file" ]; then
         if grep -qE 'denyWrite|"Write\(|"Edit\(' "$settings_file" 2>/dev/null \
-           && ! grep -qE '"Read\((\./)?(~/\.ssh|~/\.aws|\.env|secrets)' "$settings_file" 2>/dev/null; then
-            warn ".claude/settings.json guards secret WRITES but has no secret-READ deny — add permissions.deny Read(./.env*), Read(./secrets/**), Read(~/.ssh/**) (kickoff §1.3a; sandbox is Bash-only, denyWrite can't stop a read+exfil)"
+           && ! { perm_has "$settings_file" deny "Read(./.env" || perm_has "$settings_file" deny "Read(.env" \
+                  || perm_has "$settings_file" deny "Read(./secrets" || perm_has "$settings_file" deny "Read(secrets" \
+                  || perm_has "$settings_file" deny "Read(~/.ssh" || perm_has "$settings_file" deny "Read(~/.aws"; }; then
+            warn ".claude/settings.json guards secret WRITES but has no secret-READ deny — add permissions.deny Read(./.env*), Read(./secrets/**), Read(~/.ssh/**) (kickoff 'Step 2. The repository's settings'; sandbox is Bash-only, denyWrite can't stop a read+exfil)"
         else
             pass "settings carries a secret-read deny (or no write-guard to mismatch)"
         fi
     fi
     # Bulk-data / backup artifacts: not always secret, but they're what a broad
-    # auto-commit sweeps and where credentials hide (a DB holding tokens, a .env.bak).
+    # commit sweeps up and where credentials hide (a DB holding tokens, a .env.bak).
     # WARN (not FAIL): a legit fixture DB may be tracked on purpose — review each.
     tracked_data=$(git -C "$ROOT" ls-files | grep -iE '(^|/)backups?/|\.bak$|\.dump$|\.sqlite[0-9]?$|\.db$|\.db-(wal|shm|journal)$' || true)
     [ -n "$tracked_data" ] && { warn "data-store / backup artifact tracked in git — confirm no secrets + keep bulk data out of the repo"; echo "$tracked_data" | sed 's/^/       /'; } \
                            || pass "no data-store / backup artifacts tracked"
     # Harness Kit scaffolding is ONE-TIME: its OUTPUTS persist (CLAUDE.md, this script, wiki/,
-    # README.md, the PRD, scripts/eval.sh, evals/, scripts/harness-metrics.sh, HARNESS_LOG.md,
+    # README.md, the PRD, scripts/eval.sh, evals/,
     # and the tier-optional HARNESS_MANIFEST.md / TOOL_INVENTORY.md / RUNBOOK.md),
     # its SOURCE guides/templates should not —
     # committed, they reload into every future session's context for nothing. WARN if any
@@ -459,27 +573,24 @@ if git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
     #       project's own README.md, so they need a PATH-SEGMENT clause instead:
     #       (^|/)evals-template/ — matches the committed SOURCE dir but not the renamed output
     #       dir evals/ (and not near-misses like evals-templates/ or my-evals-template/).
-    #   (3) scripts/harness-metrics.sh and the root docs HARNESS_LOG.md / HARNESS_MANIFEST.md /
-    #       TOOL_INVENTORY.md / RUNBOOK.md are in NEITHER clause BY DESIGN. Unlike claude-audit-base.sh
-    #       (a root source RENAMED to scripts/audit.sh on copy), the kit ships these AT their output
-    #       name/path — so a project's copy is byte-identical to a legitimate output: there is no distinct source form to catch,
-    #       and nothing is harmful if one is "copied" (it equals what the project keeps anyway).
-    #       harness-metrics.sh ships pre-placed in scripts/ so ROOT resolves and it runs in place; that
-    #       naming asymmetry is intentional — don't "fix" any of these into the alternation.
-    #   (The styleguide is excluded — it may legitimately live in the repo as a design ref.)
-    tracked_kit=$(git -C "$ROOT" ls-files | grep -iE '(^|/)(claude-project-kickoff|claude-project-adoption|llm-wiki-kickoff|claude-audit-base|claude-eval-base|claude-wiki-base(\.selftest)?|securing-claude-sessions|prd-template|readme-template)\.(md|sh|py)$|(^|/)evals-template/' || true)
+    #   (3) The root docs HARNESS_MANIFEST.md / TOOL_INVENTORY.md / RUNBOOK.md are in
+    #       NEITHER clause by design: the kit ships them at their output name, so a project's copy
+    #       is a legitimate output and there is no distinct source form to catch.
+    tracked_kit=$(git -C "$ROOT" ls-files | grep -iE '(^|/)(claude-project-kickoff|claude-project-adoption|llm-wiki-kickoff|claude-audit-base(\.selftest)?|claude-eval-base|claude-wiki-base(\.selftest)?|claude-worktree-cleanup(\.selftest)?|claude-machine-state(\.selftest)?|securing-claude-sessions|prd-template|readme-template)\.(md|sh|py)$|(^|/)evals-template/' || true)
     [ -n "$tracked_kit" ] && { warn "Harness Kit scaffolding committed — it's one-time; keep sources out of the repo (outputs persist, sources don't)"; echo "$tracked_kit" | sed 's/^/       /'; } \
                           || pass "no Harness Kit scaffolding committed"
-    # Secret pre-commit hook actually enabled? (kickoff §1.3b) A tracked hooks/ dir only
+    # Secret pre-commit hook actually enabled? (REFERENCE.md, "Hooks and guards") A tracked hooks/ dir only
     # fires once `core.hooksPath` is set (per-clone, can't travel in the repo) AND the hook
     # is executable ON DISK. Either missing = a silent no-op that LOOKS installed. WARN, not
     # FAIL: a fresh clone simply hasn't run the one-time setup yet — surface it, don't red it.
     if [ -n "$(git -C "$ROOT" ls-files hooks/ 2>/dev/null)" ]; then
         hookpath=$(git -C "$ROOT" config --get core.hooksPath || true)
         if [ -z "$hookpath" ]; then
-            warn "tracked hooks/ but core.hooksPath unset — the hook is a silent no-op; run: git config core.hooksPath hooks (kickoff §1.3b)"
-        elif [ -f "$ROOT/$hookpath/pre-commit" ] && [ ! -x "$ROOT/$hookpath/pre-commit" ]; then
-            warn "pre-commit hook not executable on disk — git ignores it; run: git update-index --chmod=+x $hookpath/pre-commit && git checkout -- $hookpath/pre-commit (kickoff §1.3b)"
+            warn "tracked hooks/ but core.hooksPath unset — the hook is a silent no-op; run: git config core.hooksPath hooks (REFERENCE.md, 'Hooks and guards')"
+        elif [ ! -f "$ROOT/$hookpath/pre-commit" ]; then
+            warn "core.hooksPath=$hookpath but there is no pre-commit file there — the hook is a silent no-op"
+        elif [ ! -x "$ROOT/$hookpath/pre-commit" ]; then
+            warn "pre-commit hook not executable on disk — git ignores it; run: git update-index --chmod=+x $hookpath/pre-commit && git checkout -- $hookpath/pre-commit (REFERENCE.md, 'Hooks and guards')"
         else
             pass "git pre-commit hook enabled (core.hooksPath=$hookpath) and executable"
         fi
@@ -496,6 +607,7 @@ section "HYGIENE / SIMPLICITY"
 # Generic, stack-independent signals.
 # ═══════════════════════════════════════════════════════════════════════════
 # Debug noise (tune patterns to your language).
+src_scanned "debug-noise, TODO-marker and oversized-file checks" && {
 noise=$(grep -rnE 'console\.(log|debug)\(|^\s*print\(|fmt\.Print|dbg!\(|println!\(' "$SRC" 2>/dev/null \
         | grep -vE '/(tests?|scripts?)/' || true)
 [ -n "$noise" ] && { warn "debug print/log statements — remove before shipping"; echo "$noise" | sed 's/^/       /'; } \
@@ -517,9 +629,10 @@ while IFS= read -r f; do
     [ "${lines:-0}" -gt 500 ] && { warn "$(basename "$f"): $lines lines — consider splitting by concern"; big=1; }
 done < <(find "$SRC" -type f 2>/dev/null | grep -vE 'node_modules|/dist/|/build/|\.min\.' || true)
 [ $big -eq 0 ] && pass "no oversized source files (>500 lines)"
+}
 
 # ═══════════════════════════════════════════════════════════════════════════
-section "DESIGN SYSTEM (UI consistency — kickoff Principle 5)"
+section "DESIGN SYSTEM (UI consistency)"
 # Tokenized/templatized styling only STAYS DRY if drift is caught early. These flag raw
 # style values that should be TOKENS / primitives instead. Stack-specific — tune the globs
 # + patterns to your idiom (CSS, Tailwind classes, a theme object, …), or delete this whole
@@ -549,9 +662,9 @@ else
 fi
 
 # ═══════════════════════════════════════════════════════════════════════════
-section "DEPENDENCIES (restraint — kickoff Principle 8)"
+section "DEPENDENCIES (restraint)"
 # Every dependency is permanent surface area. Surface the manifest + nudge toward
-# pinned versions (pinning also makes offline/unattended runs robust — Part 3).
+# pinned versions (pinning also makes offline/unattended runs robust — kickoff "Unattended running").
 # Tune the unpinned-version check to your ecosystem before promoting it past a nudge.
 # ═══════════════════════════════════════════════════════════════════════════
 dep_mf=""
@@ -568,7 +681,7 @@ else
 fi
 
 # ═══════════════════════════════════════════════════════════════════════════
-section "DEPENDENCY VULNERABILITIES (known CVEs — kickoff §1.6)"
+section "DEPENDENCY VULNERABILITIES (known CVEs — REFERENCE.md, 'Checks, audit and CI')"
 # The DEPENDENCIES section above nudges toward FEWER + PINNED deps. This is the other
 # half of the same coin: a dependency you already use, correctly pinned, that has SINCE
 # had a security hole PUBLISHED against it — the one a secret scan and a pin check both
@@ -683,10 +796,12 @@ section "PORTABILITY"
 #      phantom entries, and crossing OSes at transfer time can materialize them anew. Filter
 #      defensively in the loader; strip at the transfer step; add a regression guard once hit.
 # ═══════════════════════════════════════════════════════════════════════════
+src_scanned "hard-coded absolute path scan" && {
 paths=$(grep -rnE '/Users/|/home/[a-z]|/volume[0-9]|C:\\\\Users' "$SRC" 2>/dev/null \
         | grep -vE '^\s*[^:]+:[0-9]+:\s*(#|//|\*)' || true)
 [ -n "$paths" ] && { fail "hardcoded absolute path in source — derive from a base/root"; echo "$paths" | sed 's/^/       /'; } \
                || pass "no hardcoded absolute paths in source"
+}
 
 # ═══════════════════════════════════════════════════════════════════════════
 section "REGRESSION GUARDS"
@@ -696,7 +811,7 @@ section "REGRESSION GUARDS"
 # run's transcript, ask "what check would have caught this?", and add it here (or a CLAUDE.md line, a
 # wiki incident page, or a behavioral eval) — same guard, different trigger.
 # Name the bug + date; FAIL if the old pattern reappears. ANCHOR the guard to the file the fix
-# lives in (kickoff §1.6) — a regression guard is exactly an "absent from that file" check, the
+# lives in (REFERENCE.md, "Checks, audit and CI") — a regression guard is exactly an "absent from that file" check, the
 # rot-prone shape: rename the file and it passes green forever, protecting nothing. Example:
 #   # [regression] token compared with == (not constant-time), fixed 2026-06-03; the fix put a
 #   # compare_digest() in auth/tokens.py. Anchor to that file AND that symbol — if either is gone
@@ -708,16 +823,16 @@ section "REGRESSION GUARDS"
 #   }
 # The one-line annotation above is all this script carries. The incident itself —
 # symptom, root cause, the attempts that did NOT work, the fix — is a wiki incident
-# page (llm-wiki-kickoff.md §2.4); that's where the highest-value anti-knowledge lives.
+# page (llm-wiki-kickoff.md, section 3); that's where the highest-value anti-knowledge lives.
 # ═══════════════════════════════════════════════════════════════════════════
-pass "(no regression guards yet — add one each time you fix a bug)"
+pass "(no regression checks yet — add one only where it would catch a fixed mistake coming back, with its reason beside it)"
 
 # ═══════════════════════════════════════════════════════════════════════════
-section "SAFEGUARD SELF-CHECK (audit the audit — kickoff §1.6)"
+section "SAFEGUARD SELF-CHECK (audit the audit — REFERENCE.md, 'Checks, audit and CI')"
 # The audit's own safeguards are greps, and a grep rots SILENTLY. guarded() (top of this script)
 # fixes each anchored guard per-check — a lost anchor WARNs instead of passing. THIS section is
 # the roll-up: it verifies the audit's own guards haven't gone dead, mirroring the wiki's
-# stale/coverage self-checks (llm-wiki-kickoff.md §4) pointed at this script instead of the wiki's
+# stale/coverage self-checks (llm-wiki-kickoff.md, section 6) pointed at this script instead of the wiki's
 # pages. It reports on the anchored safeguards guarded() actually EXERCISED this run: it can emit
 # the positive "N guards, all anchors resolve" that a per-guard warning can't, and it names the
 # rotted ones together. WARN, tier-aware: a script with no anchored guards yet stays quiet (a `·`
@@ -731,7 +846,7 @@ section "SAFEGUARD SELF-CHECK (audit the audit — kickoff §1.6)"
 # re-enabled (at which point guarded() flags it immediately, in place).
 # ═══════════════════════════════════════════════════════════════════════════
 if [ "$GUARDS_TOTAL" -eq 0 ]; then
-    echo "  ·  no anchored safeguards exercised — wrap absence-in-a-file guards in 'guarded \"…\" \"<anchor>\" \"…\" && { … }' so a renamed anchor WARNs instead of passing green (kickoff §1.6)"
+    echo "  ·  no anchored safeguards exercised — wrap absence-in-a-file guards in 'guarded \"…\" \"<anchor>\" \"…\" && { … }' so a renamed anchor WARNs instead of passing green (REFERENCE.md, 'Checks, audit and CI')"
 elif [ "$GUARDS_ROTTED" -gt 0 ]; then
     warn "audit-the-audit: $GUARDS_ROTTED of $GUARDS_TOTAL anchored safeguard(s) lost their anchor (see the ⚠ above) — re-point or retire; structural rot only, semantic drift is a human read:"
     echo "$GUARDS_ROTTED_LIST"
@@ -744,11 +859,11 @@ section "DOCUMENTATION"
 # ═══════════════════════════════════════════════════════════════════════════
 [ -f "$CONTRACT_MD" ] && pass "$CONTRACT_NAME present ($(wc -l < "$CONTRACT_MD" | tr -d ' ') lines)" \
                       || warn "no CLAUDE.md or AGENTS.md — future sessions lack project context"
-[ -f "$ROOT/README.md" ] && pass "README.md present" || warn "README.md missing — the human front door (kickoff §1.5c)"
+[ -f "$ROOT/README.md" ] && pass "README.md present" || warn "README.md missing — the human front door (kickoff 'Step 5. After the loop works')"
 
 # Doc freshness (self-improving — keeps human-facing docs from silently drifting from the code).
 # ANY root-level doc that carries a one-line  <!-- reconcile-code: path1 path2 -->  anchor opts into
-# this check — the README (kickoff readme-template.md) AND a living spec/PRD (prd-template.md, item E),
+# this check — the README (kickoff readme-template.md) AND a living spec/PRD (prd-template.md),
 # whatever it's named: WARN when any listed path has a commit NEWER than the doc's own last commit.
 # Git-based, not mtime (a synced volume rewrites mtime). The anchor is the opt-in, so the SPEC becomes
 # a living doc the same way the README is — its intent reconciled against the code that implements it.
@@ -765,40 +880,38 @@ if git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
         doc_epoch=$(git -C "$ROOT" log -1 --format=%ct -- "$doc" 2>/dev/null || echo 0)
         # only meaningful once the doc is committed and the anchor holds real (existing) paths
         [ -n "$anchor" ] && [ "${doc_epoch:-0}" -gt 0 ] || continue
-        stale=""; checked=0
+        stale=""; checked=0; gone=""
         for p in $anchor; do
-            [ -e "$ROOT/$p" ] || continue                # skip un-filled placeholders / moved paths
+            # A listed path that no longer exists used to be skipped in silence, so a moved file
+            # quietly stopped being checked (outside review, 2026-12-19). Now it WARNs.
+            [ -e "$ROOT/$p" ] || { [ "$p" = "PUT-PATHS-HERE" ] || gone="$gone $p"; continue; }
             checked=1
             pe=$(git -C "$ROOT" log -1 --format=%ct -- "$p" 2>/dev/null || echo 0)
             [ "${pe:-0}" -gt "${doc_epoch:-0}" ] && stale="$stale $p"
         done
-        [ "$checked" -eq 0 ] && continue                 # anchor is all placeholder / moved paths → nothing real to check; stay silent
+        [ -n "$gone" ] && warn "$base lists reconcile-code path(s) that do not exist:$gone — the file moved or was removed, so nothing checks $base against it; update the anchor line"
+        [ "$checked" -eq 0 ] && continue                 # nothing real to compare against
         [ -n "$stale" ] && warn "$base may be behind its reconcile-code paths — newer commits to:$stale — reconcile: update $base to match, or confirm the code should change; keep it current in the SAME commit as the code it describes" \
                         || pass "$base not behind its reconcile-code paths"
     done
 fi
 
-# HARNESS_LOG.md version stamp (§9.3). Item Y (kit-update proposals) diffs the current kit against
-# the adopted version recorded in this file's FIRST entry. If that stamp is left as the seeded
-# placeholder, Y has nothing to diff against and silently no-ops — a plausible outcome for an
-# unenforced TODO, which is why it's checked here. WARN while the placeholders survive; go quiet once
-# filled. Tier-aware: no HARNESS_LOG yet → a `·` (the log is optional, and is excluded from the
-# scaffolding rosters BY DESIGN — see GIT HYGIENE above). Structural only, like the README anchor.
-if [ -f "$ROOT/HARNESS_LOG.md" ]; then
-    # Match ONLY <kit-version>/<commit-sha>: these live solely in the version-stamp entry, whereas
-    # <YYYY-MM-DD> ALSO appears in the shipped "copy me for your next entry" comment block the template
-    # tells you to keep — so keying on the date token would false-WARN on every compliant project.
-    if grep -qE '<(kit-version|commit-sha)>' "$ROOT/HARNESS_LOG.md" 2>/dev/null; then
-        warn "HARNESS_LOG.md still has an UNFILLED version stamp (<kit-version>/<commit-sha>) — item Y has nothing to diff against until you replace them with the adopted kit's version/commit (kickoff §1.6a)"
-    else
-        pass "HARNESS_LOG.md version stamp filled — item Y can compute the kit delta"
-    fi
+# "Harness seeded from" line. templates/CLAUDE.md opens with one line recording the kit commit and
+# date the harness was seeded from; claude-project-adoption.md reads the kit's changes since that
+# commit from it. Left as the template's placeholders it records nothing, so WARN while
+# "<kit commit>" or "<YYYY-MM-DD>" survives on that line, PASS once it is filled, and print a
+# non-scoring `·` when the contract file has no such line. Structural only, like the README anchor.
+seeded_line=$(grep -E '^Harness seeded from' "$CONTRACT_MD" 2>/dev/null || true)
+if [ -z "$seeded_line" ]; then
+    echo "  ·  no 'Harness seeded from' line in $CONTRACT_NAME — the kit commit and date this harness was seeded from are not recorded (templates/CLAUDE.md has the line)"
+elif printf '%s\n' "$seeded_line" | grep -qE '<kit commit>|<YYYY-MM-DD>'; then
+    warn "$CONTRACT_NAME 'Harness seeded from' line is UNFILLED (<kit commit> / <YYYY-MM-DD>) — replace the placeholders with the kit commit and date the harness was seeded from"
 else
-    echo "  ·  no HARNESS_LOG.md — the harness change-log + version stamp is optional (seed it from the kit for cross-repo learning + kit-update proposals; kickoff §1.6a)"
+    pass "$CONTRACT_NAME 'Harness seeded from' line is filled"
 fi
 
 # ═══════════════════════════════════════════════════════════════════════════
-section "BEHAVIORAL EVALS (the judgment verifier — see kickoff §1.6b)"
+section "BEHAVIORAL EVALS (the judgment verifier — see REFERENCE.md, 'Other')"
 # Behavioral evals are saved tests for the agent's JUDGMENT (not the code): a task prompt +
 # a grade (golden-output equality — preferred, deterministic; or a blunt LLM-judge rubric).
 # They run at MAINTENANCE MOMENTS — a model upgrade, a big CLAUDE.md edit, a new skill — and
@@ -810,11 +923,11 @@ section "BEHAVIORAL EVALS (the judgment verifier — see kickoff §1.6b)"
 # ═══════════════════════════════════════════════════════════════════════════
 n_evals=$(find "$ROOT/evals" -name '*.eval.md' 2>/dev/null | wc -l | tr -d ' ')
 if [ "${n_evals:-0}" -gt 0 ]; then
-    pass "evals/ present ($n_evals .eval.md fixture(s)) — re-run at a model upgrade / big CLAUDE.md edit / new skill (kickoff §1.6b)"
+    pass "evals/ present ($n_evals .eval.md fixture(s)) — re-run at a model upgrade / big CLAUDE.md edit / new skill (REFERENCE.md, 'Other')"
     [ -f "$ROOT/scripts/eval.sh" ] && pass "eval runner wired (scripts/eval.sh)" \
-                                   || warn "evals/ present but no scripts/eval.sh runner — copy claude-eval-base.sh → scripts/eval.sh (kickoff §1.6b)"
+                                   || warn "evals/ present but no scripts/eval.sh runner — copy claude-eval-base.sh → scripts/eval.sh (REFERENCE.md, 'Other')"
 else
-    warn "no behavioral evals — the judgment verifier that catches agent regressions at a model / CLAUDE.md / new-skill change; seed evals/ + scripts/eval.sh from the kit (kickoff §1.6b)"
+    echo "  ·  no behavioral evals — optional, and not seeded by default (REFERENCE.md, 'Other')"
 fi
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -840,8 +953,8 @@ elif [ $WARN -gt 0 ]; then echo "  RESULT: WARN — review ⚠ items"
 else echo "  RESULT: CLEAN ✓"; fi
 echo
 echo "  This template ships mostly empty on purpose. Its worth grows as you encode"
-echo "  this project's invariants (from CLAUDE.md/spec) and add a regression guard"
-echo "  for every bug you fix. Also ask Claude for a judgment review of what greps"
-echo "  can't see, and periodically re-review this script's own checks for accuracy."
+echo "  this project's invariants (from CLAUDE.md/spec). Give each check a one-line"
+echo "  reason. Retire a check when replaying its original failure without it shows"
+echo "  the failure does not come back, or when something stronger replaces it."
 echo
 exit $overall

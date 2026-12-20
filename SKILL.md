@@ -1,64 +1,54 @@
 ---
 name: harness-kit
 description: >
-  Set up a project the Harness Kit way: machine + repo safety floor, tailored settings, a
-  CLAUDE.md contract, a health-check audit, a knowledge wiki, a human README, and the
-  building principles. Two flows: KICKOFF for a brand-new project ("run the kickoff",
-  "kick off this project", project scaffolding) and ADOPTION for retrofitting the same
-  harness onto an existing codebase ("adopt the kit", "retrofit the harness", "bring this
-  project up to the kit's standards"). NOT for ordinary day-to-day work in a project that
-  already has the harness.
+  Set up a project for long, mostly unattended Claude Code work: machine-level and repository safety
+  settings, a short CLAUDE.md contract, a brief for handing work over, an audit script and a wiki checked
+  against the code. Two flows: KICKOFF for a new project ("run the kickoff", "kick off this project",
+  "scaffold a new project") and ADOPTION for an existing repository ("adopt the kit", "retrofit the
+  harness", "bring this project up to the kit's standard"). Not for day-to-day work in a project that
+  already has this setup.
 ---
 
-# Harness Kit (as a skill)
+# Harness kit
 
-This skill packages the **Claude Harness Kit** — a portable, stack-agnostic setup ritual
-plus building philosophy. The kit's documents live in this same directory.
+The kit's files are in this directory. Open one guide and follow it; open other files only when a step
+names them.
 
-**Pick the flow first:**
-- **Brand-new project** → drive from `claude-project-kickoff.md` (steps below).
-- **Existing, working project** → drive from `claude-project-adoption.md` instead: it
-  re-sequences the same kit for a live codebase, and its first step is three gated beats —
-  **evaluate** the repo thoroughly (read-only), **interview** the user for what the code
-  can't answer, then **propose** a written, adversarially-reviewed plan the user approves
-  *before any edit*. Only then: floor, baseline, contract, wiki-from-history. It points back
-  into the kickoff guide's sections as it goes — keep both at hand.
+## Which file first
 
-## How to run a kickoff (new project)
+- **New project:** `claude-project-kickoff.md`. Read it top to bottom, then do it in order.
+- **Existing, working repository:** `claude-project-adoption.md`. Nothing is edited until the owner
+  approves a written proposal.
+- **A project that already has this setup:** this skill does not apply. Work from the project's own
+  `CLAUDE.md` and `wiki/`.
 
-1. Read `claude-project-kickoff.md` — the driver. It contains the one-time machine
-   hardening (Part 0), the per-project setup ritual with its ten-question intake
-   (Part 1), the building principles (Part 2), and the autonomous/multi-agent playbook
-   (Part 3).
-2. Execute Part 1 for *this* project, adapting every example to the user's actual stack —
-   the guide is explicit that every concrete tool it names is an example, not an
-   assumption.
-3. Pull companions when their step comes up, not before:
-   - `llm-wiki-kickoff.md` → §1.5b, before scaffolding the wiki (Standard tier and up)
-   - `claude-wiki-base.py` → §1.5b, copy to `wiki/wiki.py` — the wiki's maintenance engine
-     (lint/index/reconcile/stale/coverage/gaps/metrics); gitignore `wiki/.last-reconcile`
-   - `claude-audit-base.sh` → §1.6, copy to `scripts/audit.sh`, wire the TOOLING section
-   - `claude-eval-base.sh` + `evals-template/` → §1.6b, copy to `scripts/eval.sh` + `evals/` (non-throwaway — the judgment verifier)
-   - `scripts/harness-metrics.sh` + `HARNESS_LOG.md` → §1.6a, copy the script into the project + seed `HARNESS_LOG.md` at the repo root (non-throwaway — the ROI gauge)
-   - `readme-template.md` → §1.5c, the human-facing README
-   - `prd-template.md` → §1.7, hand to the user to fill in if no spec exists
-   - `templates/` + `CHEATSHEET.md` → Part 0 / §1.3, the settings layers
-   - `templates/pretool_guard.py` + `.selftest.sh` → §1.3, **only if the project handles credentials**
-     (publishes, calls an authed API, holds a token) — the optional PreToolUse guard hook that catches
-     wrapped credential-printing deny rules miss; a code-only project skips it (templates/README)
-   - `securing-claude-sessions.md` → only if the user wants the security model explained
-4. Confirm setup, remind the user to enter auto mode and restart so the sandbox
-   initializes (§1.7), then ask for the spec.
+## Files opened when a step calls for them
 
-## Boundaries (the kit's own)
+| When | File |
+|---|---|
+| A step names a heading for its procedure | `REFERENCE.md`, that heading only |
+| Machine-level settings (the owner places the file) | `templates/managed-settings.template.json` |
+| The repository's settings | `templates/project.settings.json` |
+| Writing the project's contract | `templates/CLAUDE.md` |
+| Handing a fix, feature or correction to an agent | `templates/BRIEF.md` |
+| A document the owner must review or decide on | `templates/review-page/review.py` |
+| The audit | `claude-audit-base.sh`, copied to `scripts/audit.sh` |
+| The wiki | `llm-wiki-kickoff.md`; `claude-wiki-base.py`, copied to `wiki/wiki.py` |
+| How agents work with the owner | `templates/WORKING-WITH-THE-OWNER.md`, copied to the project root |
+| Before a run, and at each check-in: the state of the computer | `claude-machine-state.py`, copied to `scripts/machine-state.py` |
+| Work will run in parallel | `claude-worktree-cleanup.py`, copied to `scripts/worktree-cleanup.py` |
+| Someone else commits | `templates/ci-audit.yml`, copied to `.github/workflows/audit.yml` |
+| The project handles credentials | `templates/pretool_guard.py` and `templates/pretool_guard.selftest.sh`, copied to `hooks/` |
+| The human README and the spec | `readme-template.md`, `prd-template.md` |
+| The agent can touch a live system or outside tools | `RUNBOOK.md`, `TOOL_INVENTORY.md` |
 
-- The kit is scaffolding, used once. **Never copy its files into the project repo**, and
-  never `@`-import them from the project's `CLAUDE.md`. Only the ritual's *outputs*
-  persist: `CLAUDE.md`, `.claude/settings.json`, `scripts/audit.sh`, `scripts/eval.sh`,
-  `scripts/harness-metrics.sh`, `evals/`, `HARNESS_LOG.md`, `wiki/`, `README.md`, the filled-in PRD —
-  plus, for a credential-handling project, `hooks/pretool_guard.py` + `hooks/pretool_guard.selftest.sh`
-  (copied from `templates/`; the guard files ARE meant to land in the repo, unlike the rest of the kit).
-- This skill cannot install the machine-wide managed floor (it is root-owned by design) —
-  walk the user through Part 0 by hand instead.
-- If the project already exists and is set up, this skill does not apply: work from the
-  project's own `CLAUDE.md` and wiki, not the kit.
+`templates/README.md` lists every template and where it goes.
+
+## Limits
+
+- The kit's guides are never committed into the project, imported from its `CLAUDE.md` or pasted there.
+  The files copied above are the exception: they become the project's own.
+- This skill cannot install the machine-level settings file. It is owned by root on purpose; walk the
+  owner through the kickoff's Step 0.
+- Do not report the setup as complete. Show the audit's `RESULT:` line and the results of the blocking
+  attempts the guides ask for.

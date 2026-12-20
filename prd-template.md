@@ -1,13 +1,13 @@
 # <Project> — PRD / Spec
 
-> **Per-project, interchangeable** (like the styleguide) — fill this in per project; it is
+> **Per-project, interchangeable** (like a project's own style guide) — fill this in per project; it is
 > not boilerplate to keep verbatim. Part of the **Harness Kit** (see
 > `claude-project-kickoff.md`). Hand it to a fresh session *with* the kickoff guide.
 >
-> **How it feeds the build:** the kickoff's §1.6 audit and `CLAUDE.md` extract this doc's
+> **How it feeds the build:** the audit (`scripts/audit.sh`) and `CLAUDE.md` extract this doc's
 > **load-bearing invariants** (the ones an agent could silently violate) into greps +
 > contract lines; the **Open decisions** table is what you resolve before fan-out
-> (Part 3's `BRIEF.md`). Keep this lean — it states **what the system should do and the
+> (kickoff "Handing work over: the brief"). Keep this lean — it states **what the system should do and the
 > product intent behind it**, not *how* it's built (that's the code) and not *why the code
 > came to be the way it is* (that's the wiki's decision/history pages).
 >
@@ -20,7 +20,7 @@
 <!-- reconcile-code: PUT-PATHS-HERE -->
 <!-- ^ Keep the line above on ONE line. List the core files that *implement this spec's intent* —
      the modules behind its capabilities/invariants (the API/router, the domain logic, the data
-     model). The audit (kickoff §1.6) WARNs when any of them has a commit NEWER than this spec:
+     model). The audit (kickoff "Step 5. After the loop works") WARNs when any of them has a commit NEWER than this spec:
      a signal to **reconcile in whichever direction is right** — either intent changed and the
      spec is stale, or the code drifted from still-correct intent. It does NOT mean "the spec is
      wrong." Keep the list short + real; an unfilled `PUT-PATHS-HERE` placeholder is simply skipped — and
@@ -45,15 +45,15 @@ gold-plate without this.>
 <The rules that must hold everywhere — the ones a parallel agent or a cold session would
 violate inconsistently (identity/dedup keys, immutable fields, sign conventions, "compute
 in one place", "never load all rows", privacy/offline constraints). Each one earns an
-audit grep (kickoff §1.6) and a `CLAUDE.md` line.>
+audit grep (REFERENCE.md, "Checks, audit and CI") and a `CLAUDE.md` line.>
 
 ## Data model / key entities (if applicable)
 <Entities + the identity rule + what's mutable vs. derived. Where computed values are
-derived (API layer, not client — Principle 1). Omit for non-data projects.>
+derived (API layer, not client). Omit for non-data projects.>
 
 ## Success criteria (machine-checkable where possible)
 <How you know it works: the critical-path integration test, key endpoints answer, expected
-output counts. This becomes the Definition of Done (Part 3.7).>
+output counts. This becomes the Definition of Done ("Done means" in `CLAUDE.md`).>
 
 ## Production runtime (if this deploys as a running system)
 <The kit hardens the *development session*; the deployed system's own operational needs live
@@ -75,7 +75,7 @@ questions, each with an answer or an explicit "decide by <date>":
 | <e.g. where vintage lives> | <on entity vs. on events> | <decide before fan-out> |
 
 <This table tracks *status*. When you resolve one, the durable *why* graduates to a wiki
-decision page (kickoff §1.5b) — the PRD records what was decided, the wiki keeps the
+decision page (`llm-wiki-kickoff.md`, section 3) — the PRD records what was decided, the wiki keeps the
 rationale over time.>
 
 ## Deferred / future

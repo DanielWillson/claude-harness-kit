@@ -14,7 +14,7 @@ and shows your sleep, readiness, and risk trends.">
 <!-- reconcile-code: PUT-PATHS-HERE -->
 <!-- ^ Keep the line above on ONE line. List the files whose change would make this README
      wrong: the run/CLI entry point(s), the dependency manifest, the main API/router, the
-     config loader. The audit (kickoff §1.6) and the wiki reconcile pass use it to flag this
+     config loader. The audit (kickoff "Step 5. After the loop works") and the wiki reconcile pass use it to flag this
      README as stale when those files move ahead of it. Update the README in the SAME commit
      as the code it describes and the staleness check stays quiet. Keep the list short + real. -->
 

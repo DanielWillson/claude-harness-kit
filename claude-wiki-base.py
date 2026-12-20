@@ -1,29 +1,32 @@
 #!/usr/bin/env python3
-"""claude-wiki-base.py — the LLM wiki's maintenance engine (llm-wiki-kickoff.md §4).
+"""claude-wiki-base.py — the LLM wiki's maintenance engine (llm-wiki-kickoff.md, section 6).
 
 SEED IT LIKE THE AUDIT: copy this file into the project as  wiki/wiki.py  (the path the
 audit's WIKI_LINT_CMD example already names), then adapt the CONFIG block to the project.
-Stdlib-only on purpose (kickoff Principle 8) — it runs anywhere the project runs.
+Stdlib-only on purpose — it runs anywhere the project runs.
 
-Subcommands (each earned its place — the spec is llm-wiki-kickoff.md §4):
+Subcommands (each earned its place — the spec is llm-wiki-kickoff.md, section 6):
     lint                  frontmatter valid · every [[link]] resolves · code: paths exist ·
                           orphan floor · oversize advisory · open-tension age warn
     index                 regenerate the auto-catalog block of index.md from frontmatter
-    reconcile [RANGE] [--diff]
+    log [N]               print the wiki's last N changes from git (default 30). Derived, not
+                          written: there is no log file for every change to edit
+    reconcile [RANGE] [--diff] [--mark-done]
                           pages whose code: files changed — committed since the last run
                           (marker file) AND uncommitted (git diff HEAD) — plus each flagged
-                          page's linked-but-unflagged neighbours (§2.9)
+                          page's linked-but-unflagged neighbours (section 7). The marker moves only
+                          when nothing is flagged, or with --mark-done after the repair
     stale                 pages whose updated: predates the last commit touching their code:,
                           pages with uncommitted code: edits, and no-code: pages whose
-                          verified: clock has run out (§2.1a)
+                          verified: clock has run out (section 3, rule 3)
     coverage              source files under the code dirs that no page documents (advisory)
     gaps                  every GAP / UNVERIFIED / CONFLICT marker across the wiki
     metrics               snapshot (pages by type/status, oversize, markers, stale) +
-                          best-effort log.md op cadence (defensive; never crashes)
+                          wiki commits per month, read from git
 
 Design rules inherited from the guide, enforced here:
   - FAIL LOUD: a check that cannot run reports UNCHECKED (an error), never a silent pass.
-  - Content-based change detection (git), never mtime (§4 boxed note).
+  - Content-based change detection (git), never mtime (section 6).
   - lint never rewrites content; index touches ONLY its marked block.
   - Exit codes: 0 = clean (warnings allowed) · 1 = errors/UNCHECKED · 2 = usage.
 Wire a new subcommand in all four spots or it drifts: DISPATCH, USAGE (this docstring),
@@ -39,13 +42,13 @@ from collections import defaultdict
 
 # ── CONFIG — adapt per project ───────────────────────────────────────────────
 WIKI_DIR = os.environ.get("WIKI_DIR", os.path.dirname(os.path.abspath(__file__)))
-EXEMPT = {"SCHEMA.md", "index.md", "log.md", "tensions.md"}  # frontmatter-exempt (§3);
-#                                             still valid wikilink targets (§6 pitfalls)
+EXEMPT = {"SCHEMA.md", "index.md", "log.md", "tensions.md"}  # frontmatter-exempt (section 4);
+#                                             still valid wikilink targets (REFERENCE.md, "Wiki and knowledge")
 REQUIRED_FIELDS = ["title", "type", "status", "updated", "code", "related", "summary"]
 STATUS_ENUM = {"current", "planned", "superseded", "historical"}
-OVERSIZE_LINES = 200          # soft split advisory, not a rule (§2.5)
-TENSION_MAX_AGE_DAYS = 30     # warn on [open] tensions older than this (§2.10)
-VERIFIED_MAX_AGE_DAYS = int(os.environ.get("WIKI_VERIFIED_MAX_AGE_DAYS", "180"))  # §2.1a
+OVERSIZE_LINES = 200          # soft split advisory, not a rule (section 3, rule 5)
+TENSION_MAX_AGE_DAYS = 30     # warn on [open] tensions older than this (section 8)
+VERIFIED_MAX_AGE_DAYS = int(os.environ.get("WIKI_VERIFIED_MAX_AGE_DAYS", "180"))  # section 3, rule 3
 MARKER_FILE = ".last-reconcile"   # gitignore this (holds the last-processed commit SHA)
 INDEX_BEGIN = "<!-- BEGIN AUTO-INDEX (wiki.py index — do not hand-edit this block) -->"
 INDEX_END = "<!-- END AUTO-INDEX -->"
@@ -101,7 +104,7 @@ def read(relpath):
 
 
 def parse_frontmatter(text):
-    """Hand-rolled lean-YAML parser for the §3 schema (stdlib-only — no pyyaml).
+    """Hand-rolled lean-YAML parser for the frontmatter schema (section 4) (stdlib-only — no pyyaml).
     Returns (dict, error_string). Supports scalars, quoted strings, [inline, lists]."""
     lines = text.splitlines()
     if not lines or lines[0].strip() != "---":
@@ -130,7 +133,7 @@ def parse_frontmatter(text):
 
 def strip_code(text):
     """Remove fenced blocks and inline code spans so a page documenting the syntax
-    isn't self-flagged (§6 linter gotchas)."""
+    isn't self-flagged (REFERENCE.md, "Wiki and knowledge")."""
     text = re.sub(r"^(```|~~~).*?^\1\s*$", "", text, flags=re.M | re.S)
     return re.sub(r"`[^`\n]*`", "", text)
 
@@ -231,14 +234,14 @@ def cmd_lint(_args):
         n = page["text"].count("\n") + 1
         if n > OVERSIZE_LINES and not page["exempt"]:
             warns.append(f"{rel}: {n} lines — over the ~{OVERSIZE_LINES}-line split "
-                         "advisory (§2.5; length alone is not a reason to split)")
+                         "advisory (llm-wiki-kickoff.md section 3, rule 5; length alone is not a reason to split)")
 
     for rel, page in sorted(corpus.items()):
         if page["exempt"] or rel == "index.md":
             continue
         if not inbound.get(slug_of(rel)):
             warns.append(f"{rel}: orphan — no other page links [[{slug_of(rel)}]] "
-                         "(the inline link graph is the navigation surface, §2.6)")
+                         "(the inline link graph is the navigation surface, llm-wiki-kickoff.md section 3, rule 8)")
 
     tensions = os.path.join(WIKI_DIR, "tensions.md")
     if os.path.exists(tensions):
@@ -252,7 +255,7 @@ def cmd_lint(_args):
                              "'Surfaced: YYYY-MM-DD' date — age can't be clocked")
             elif (today - d).days > TENSION_MAX_AGE_DAYS:
                 warns.append(f"tensions.md {m.group(1)}: [open] for {(today - d).days}d "
-                             f"(> {TENSION_MAX_AGE_DAYS}d) — needs a human ruling (§2.10)")
+                             f"(> {TENSION_MAX_AGE_DAYS}d) — needs a human ruling (llm-wiki-kickoff.md section 8)")
 
     for e in errors:
         print(ERRSIGN + e)
@@ -305,7 +308,8 @@ def cmd_index(_args):
 # ── reconcile ────────────────────────────────────────────────────────────────
 def cmd_reconcile(args):
     show_diff = "--diff" in args
-    args = [a for a in args if a != "--diff"]
+    mark_done = "--mark-done" in args
+    args = [a for a in args if a not in ("--diff", "--mark-done")]
     corpus, slugs, errors = load_corpus()
     for e in errors:
         print(ERRSIGN + e)
@@ -336,7 +340,7 @@ def cmd_reconcile(args):
     unc = changed_uncommitted()
     if unc is None:
         print(ERRSIGN + "UNCHECKED: git unavailable — reconcile needs a git repo "
-                        "(content-based detection, never mtime; §4)")
+                        "(content-based detection, never mtime; llm-wiki-kickoff.md section 6)")
         return 1
     changed.update(unc)
 
@@ -353,7 +357,7 @@ def cmd_reconcile(args):
                 du = git("diff", "HEAD", "--", f, ok_fail=True) or ""
                 for hunk in (d + du).splitlines():
                     print("        " + hunk)
-        # §2.9: linked-but-unflagged neighbours — the cross-page consistency net
+        # llm-wiki-kickoff.md section 7, step 3: linked-but-unflagged neighbours — the cross-page consistency net
         page = corpus[rel]
         me = slug_of(rel)
         neigh = {l for l in page["links"] if l in slugs} | {
@@ -361,15 +365,21 @@ def cmd_reconcile(args):
         neigh = {n for n in neigh
                  if n != me and not any(slug_of(fr) == n for fr in flagged)}
         if neigh:
-            print("      also re-read for consistency (linked neighbours, §2.9): "
+            print("      also re-read for consistency (linked neighbours, llm-wiki-kickoff.md section 7): "
                   + ", ".join(f"[[{n}]]" for n in sorted(neigh)))
 
+    # Progress is recorded only once the work is done. If pages were flagged, the marker stays
+    # where it was, so a run that is interrupted before the pages are repaired lists them again
+    # next time. After re-reading and fixing them, run `reconcile --mark-done` to record this point.
     head = git("rev-parse", "HEAD")
-    if head:
+    if head and (not hits or mark_done):
         with open(marker, "w", encoding="utf-8") as fh:
             fh.write(head.strip() + "\n")
         print(f"\n{DOT}marker updated → {head.strip()[:12]} "
               f"(keep {MARKER_FILE} gitignored)")
+    elif hits:
+        print(f"\n{DOT}marker NOT moved: {len(hits)} page(s) still to re-read. "
+              "When they are fixed, run: reconcile --mark-done")
     print(f"reconcile: {len(hits)} page(s) flagged from {len(changed)} changed file(s)")
     return 0
 
@@ -408,12 +418,12 @@ def cmd_stale(_args):
             ver = parse_date(fm.get("verified", ""))
             if ver is None:
                 print(WARNSIGN + f"{rel}: empty code: and no verified: date — invisible "
-                                 "to the freshness engine; add one (§2.1a)")
+                                 "to the freshness engine; add one (llm-wiki-kickoff.md section 3, rule 3)")
                 n += 1
             elif (today - ver).days > VERIFIED_MAX_AGE_DAYS:
                 print(WARNSIGN + f"{rel}: verified {ver} — "
                                  f"{(today - ver).days}d ago (> {VERIFIED_MAX_AGE_DAYS}d) "
-                                 "— re-read or re-affirm (§2.1a)")
+                                 "— re-read or re-affirm (llm-wiki-kickoff.md section 3, rule 3)")
                 n += 1
     print(f"\nstale: {n} finding(s) across {len(corpus)} pages")
     return 0
@@ -447,7 +457,7 @@ def cmd_coverage(_args):
         undocumented.append(f)
     for f in undocumented:
         print(DOT + f)
-    print(f"\ncoverage (advisory, never a failure — §4): {len(undocumented)} "
+    print(f"\ncoverage (advisory, never a failure — llm-wiki-kickoff.md section 6): {len(undocumented)} "
           f"file(s) under {'/'.join(sorted(dirs))} not in any page's code:")
     return 0
 
@@ -463,7 +473,7 @@ def cmd_gaps(_args):
             if m:
                 print(f"{WARNSIGN}{rel}:{i}  {m.group(1)}: {m.group(2).strip()}")
                 n += 1
-    print(f"\ngaps: {n} marker(s) — each is a findable unknown, not a defect (§3)")
+    print(f"\ngaps: {n} marker(s) — each is a findable unknown, not a defect (llm-wiki-kickoff.md section 4)")
     return 0
 
 
@@ -483,23 +493,36 @@ def cmd_metrics(_args):
           + ", ".join(f"{t}={n}" for t, n in sorted(by_type.items())))
     print(f"by status: " + ", ".join(f"{s}={n}" for s, n in sorted(by_status.items()))
           + f"  |  oversize: {oversize}  |  markers: {markers}")
-    log = os.path.join(WIKI_DIR, "log.md")
-    if os.path.exists(log):
-        cadence = defaultdict(int)
-        for line in read("log.md").splitlines():   # defensive: never crash on a bad line
-            m = re.match(r"^##\s*\[(\d{4})-(\d{2})-\d{2}\]\s*(\S+)", line)
-            if m:
-                cadence[f"{m.group(1)}-{m.group(2)}"] += 1
-        if cadence:
-            print("log.md ops/month: "
-                  + ", ".join(f"{k}={v}" for k, v in sorted(cadence.items())))
-        else:
-            print(DOT + "log.md present but no parseable '## [date] op' headers yet")
+    # Activity comes from git, not from a hand-kept log file: a file every change must append to
+    # makes concurrent changes collide, and a written log goes stale. `log` prints the same history.
+    out = git("log", "--date=format:%Y-%m", "--format=%ad", "--", WIKI_DIR, ok_fail=True)
+    cadence = defaultdict(int)
+    for line in (out or "").splitlines():
+        if line.strip():
+            cadence[line.strip()] += 1
+    if cadence:
+        print("wiki commits/month (from git): "
+              + ", ".join(f"{k}={v}" for k, v in sorted(cadence.items())))
+    else:
+        print(DOT + "no git history for the wiki yet")
+    return 0
+
+
+# ── log ──────────────────────────────────────────────────────────────────────
+def cmd_log(args):
+    """Print the wiki's history from git. Nothing is written: the log is derived, so two changes
+    made at the same time never have to edit the same file."""
+    n = args[0] if args and args[0].isdigit() else "30"
+    out = git("log", "-n", n, "--date=short", "--format=## [%ad] %s  (%h)", "--", WIKI_DIR, ok_fail=True)
+    if not out:
+        print(DOT + "no git history for the wiki yet (or not a git repo)")
+        return 0
+    print(out)
     return 0
 
 
 # ── dispatch ─────────────────────────────────────────────────────────────────
-DISPATCH = {"lint": cmd_lint, "index": cmd_index, "reconcile": cmd_reconcile,
+DISPATCH = {"log": cmd_log, "lint": cmd_lint, "index": cmd_index, "reconcile": cmd_reconcile,
             "stale": cmd_stale, "coverage": cmd_coverage, "gaps": cmd_gaps,
             "metrics": cmd_metrics}
 
@@ -513,7 +536,7 @@ def main():
     ROOT = repo_root()
     try:
         return DISPATCH[sys.argv[1]](sys.argv[2:])
-    except Exception as e:  # fail LOUD, never a silent pass (§4)
+    except Exception as e:  # fail LOUD, never a silent pass (section 6)
         print(ERRSIGN + f"UNCHECKED: {sys.argv[1]} crashed: {type(e).__name__}: {e}")
         return 1
 

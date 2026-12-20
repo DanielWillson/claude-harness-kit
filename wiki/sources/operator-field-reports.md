@@ -100,6 +100,8 @@ window are the ONLY lever you have to affect the quality of your output."* → P
   **Rule of Five** — output converges after 4–5 review/improve iterations per artifact;
   budget 30–40% on code health; the **merge wall** — pause agent swarms during structural
   refactors.
+  (Record of the source. The kit now uses at most three review rounds: `REFERENCE.md`, "Runs that
+  outlast one session".)
 
 **Every (Kieran Klaassen / Dan Shipper) — Compound Engineering** (2025-12-11)
 <https://every.to/chain-of-thought/compound-engineering-how-every-codes-with-agents>

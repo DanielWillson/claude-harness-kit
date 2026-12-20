@@ -4,7 +4,7 @@
     "disableBypassPermissionsMode": "disable",
     "deny": [
       "Read(~/.ssh/**)", "Read(~/.aws/**)", "Read(~/.config/gh/**)", "Read(~/.config/gcloud/**)",
-      "Read(~/.npmrc)", "Read(~/.netrc)", "Read(~/.pypirc)",
+      "Read(~/.npmrc)", "Read(~/.netrc)", "Read(~/.pypirc)", "Read(~/.codex/**)", "Read(~/.gemini/**)",
       "Read(**/*.pem)", "Read(**/*.token)", "Read(**/id_rsa)", "Read(**/id_ed25519)",
       "Read(**/.env)", "Read(**/.env.*)",
       "Edit(~/.zsh*)", "Write(~/.zsh*)", "Edit(~/.bash*)", "Write(~/.bash*)",
@@ -33,13 +33,14 @@
     "allowUnsandboxedCommands": false,
     "excludedCommands": ["gh *", "gcloud *", "terraform *", "docker *", "brew *", "kit-canary-excluded *"],
     "filesystem": {
-      "allowWrite": ["~/.cache/uv", "~/.cache/pip", "~/.local/share/uv", "~/.npm"],
+      "allowWrite": ["~/.cache/uv", "~/.cache/pip", "~/.local/share/uv", "~/.npm", "~/Library/Caches/go-build", "~/.cache/go-build", "~/go/pkg/mod"],
       "denyRead": ["~/.claude/projects"]
     },
     "credentials": { "files": [
       {"path": "~/.ssh", "mode": "deny"}, {"path": "~/.aws", "mode": "deny"},
       {"path": "~/.config/gh", "mode": "deny"}, {"path": "~/.config/gcloud", "mode": "deny"},
-      {"path": "~/.npmrc", "mode": "deny"}, {"path": "~/.netrc", "mode": "deny"}, {"path": "~/.pypirc", "mode": "deny"}
+      {"path": "~/.npmrc", "mode": "deny"}, {"path": "~/.netrc", "mode": "deny"}, {"path": "~/.pypirc", "mode": "deny"},
+      {"path": "~/.codex", "mode": "deny"}, {"path": "~/.gemini", "mode": "deny"}
     ] },
     "network": {
       "allowManagedDomainsOnly": false,

@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────────────────
 # Regression self-test for the behavioral-eval runner (../claude-eval-base.sh).
-# Part of the Harness Kit. Guards the two §9.1-item-A defects that shipped in the
+# Part of the Harness Kit. Guards the two defects that shipped in the
 # runner's *failure* paths — the paths a happy-path smoke never exercises, which is
-# exactly where both bugs hid (the ROADMAP's telling omission: A never carried a
-# "proven on fixtures" annotation). Run it whenever you touch the runner, and at a
+# exactly where both bugs hid. Run it whenever you touch the runner, and at a
 # model/judge change. NO LIVE MODEL: everything is driven through the runner's own
 # EVAL_CMD / EVAL_JUDGE_CMD stub seam, so it is deterministic and free.
 #
@@ -122,10 +121,10 @@ has "$outC" "judge verdict: <none>" "Safe default: no VERDICT: line → conserva
 echo
 printf "  PASS: %-4s  FAIL: %s\n" "$pass_ct" "$fail_ct"
 if [ "$fail_ct" -gt 0 ]; then
-    echo "  RESULT: FAIL — a guarded eval-runner defect (§9.1 item A) regressed."
+    echo "  RESULT: FAIL — a guarded eval-runner defect regressed."
     echo
     exit 1
 fi
-echo "  RESULT: PASS — the runner's fail-paths behave; both §9.1-A bugs stay fixed."
+echo "  RESULT: PASS — the runner's fail-paths behave; both bugs stay fixed."
 echo
 exit 0

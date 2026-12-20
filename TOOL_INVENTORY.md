@@ -49,8 +49,8 @@ what you reach for when a tool misbehaves, so keep them concrete and current.
   allowlist entry to remove, the OAuth grant to revoke, the config line to delete, the key to rotate.
   If a tool is ever compromised or misused, your incident runbook (`RUNBOOK.md`, if you keep one)
   sends you straight here for this column.
-- **Update `Last reviewed`** when you actually re-check a tool's access (after adding scopes, a
-  provider change, or a periodic sweep) — the date you looked, not the date you wrote the row.
+- **Update `Last reviewed`** when you actually re-check a tool's access (after adding scopes or a
+  provider change) — the date you looked, not the date you wrote the row.
 - **A write-capable tool is a higher-risk row.** Anything with `Writes = Y` can change state you may
   not be able to undo — gate those deliberately (an approval prompt, a dry-run) rather than letting
   them run unattended.

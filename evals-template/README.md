@@ -7,7 +7,7 @@ it do the right thing?" *Eval-driven development is to agents what TDD was to co
 > **This is a starter scaffold copied from the Harness Kit's `evals-template/` — it ships
 > mostly empty on purpose.** Two example fixtures show the format; grow the suite to roughly
 > **8–15 representative cases** over time — add one whenever a judgment matters. A throwaway
-> project needs none of this; a project you'll maintain seeds a few now. (See kickoff §1.6b.)
+> project needs none of this; a project you'll maintain seeds a few now. (See REFERENCE.md, "Checks, audit and CI".)
 
 ## When to run
 
@@ -65,7 +65,7 @@ approval_class: read-only  # read-only | local-write | external
 An inline `# …` after a frontmatter scalar is treated as a comment and ignored by the runner
 (so the value legend above is safe to keep in a real fixture).
 
-**The full fixture schema** (from ROADMAP item A) is:
+**The full fixture schema** is:
 **input · expected output · required sources/citations · forbidden actions · approval class.**
 
 **What the runner mechanically checks vs. what a human reads.** Be honest about the line:
@@ -89,12 +89,12 @@ fixture, generates a candidate answer, grades it, and prints per-eval PASS/FAIL,
 an exit code. The model command is **overridable** so a self-test can **stub** it — which is
 how the golden path is proven PASS/FAIL on demand with no live model:
 - `EVAL_CMD` — the agent under test (default `claude -p`), fed the task on stdin.
-- `EVAL_JUDGE_CMD` — the rubric judge, a *fresh* invocation (builder/judge split, kickoff Part
-  3.8; default `claude -p`).
+- `EVAL_JUDGE_CMD` — the rubric judge, a *fresh* invocation (builder/judge split, kickoff
+  "Handing work over: the brief"; default `claude -p`).
 - `EVAL_DIR` — where the fixtures live (default `<repo>/evals`).
 
 The `claude -p` default is the kit's first headless-Claude call — **verify it against your
-installed Claude Code version** before trusting it (Principle 8). The stub proves the grading
+installed Claude Code version** before trusting it. The stub proves the grading
 harness; only a real run proves the invocation.
 
 **Regression self-test (kit-maintainer).** The kit ships `evals-template/eval-runner.selftest.sh`
