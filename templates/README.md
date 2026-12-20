@@ -37,6 +37,13 @@ wall test and the canaries in "Machine-level safety" and the push-path test in "
 | `pretool_guard.py` | `<repo>/hooks/pretool_guard.py` | Optional. Only for a project that handles credentials. Its settings entry needs `"onFailure": "block"`. Its own canary is `kit-canary-guard --probe`, which no deny rule names. See "Hooks and guards". |
 | `pretool_guard.selftest.sh` | `<repo>/hooks/pretool_guard.selftest.sh` | Run with `bash hooks/pretool_guard.selftest.sh`; wire it into CI. |
 
+## Pre-authorised actions
+
+| File | Goes to | Notes |
+|---|---|---|
+| `preauthorised-action-example.py` | `<repo>/scripts/`, renamed, only when the owner will pre-authorise an action | The pattern for a tool safe to pre-authorise: it enforces the exact input, a cap, an end date and its own digest, and skips what is already done. Replace its marked stand-in. See "Pre-authorised actions". |
+| `preauthorised-action-example.selftest.sh` | beside the copy | Run with `bash <selftest> <tool>`; adapt it to the real action and wire it into CI. |
+
 ## CI
 
 | File | Goes to | Notes |
