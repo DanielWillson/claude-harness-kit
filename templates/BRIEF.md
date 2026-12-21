@@ -88,7 +88,8 @@ agent that did not build it. Give it the complaint, the change and its parent co
 >    this change; say which do.
 > 3. Break the change on purpose, one piece at a time: alter or remove each line or value it added and run
 >    the tests. Name the test that catches each break. A break no test catches means nothing holds that
->    part of the change.
+>    part of the change. Where the machine also runs the shared tests, run only the tests for the
+>    changed code, one run at a time.
 > 4. Only a finding with a concrete failure sequence sends the work back: the exact input, what comes
 >    out, and what the complaint says should come out. Everything else is a note, listed separately.
 > 5. Put every file back as you found it.
