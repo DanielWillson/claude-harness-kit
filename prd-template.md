@@ -7,7 +7,7 @@
 > **How it feeds the build:** the audit (`scripts/audit.sh`) and `CLAUDE.md` extract this doc's
 > **load-bearing invariants** (the ones an agent could silently violate) into greps +
 > contract lines; the **Open decisions** table is what you resolve before fan-out
-> (kickoff "Handing work over: the brief"). Keep this lean — it states **what the system should do and the
+> (the project's `BRIEF.md`). Keep this lean — it states **what the system should do and the
 > product intent behind it**, not *how* it's built (that's the code) and not *why the code
 > came to be the way it is* (that's the wiki's decision/history pages).
 >

@@ -89,8 +89,8 @@ fixture, generates a candidate answer, grades it, and prints per-eval PASS/FAIL,
 an exit code. The model command is **overridable** so a self-test can **stub** it — which is
 how the golden path is proven PASS/FAIL on demand with no live model:
 - `EVAL_CMD` — the agent under test (default `claude -p`), fed the task on stdin.
-- `EVAL_JUDGE_CMD` — the rubric judge, a *fresh* invocation (builder/judge split, kickoff
-  "Handing work over: the brief"; default `claude -p`).
+- `EVAL_JUDGE_CMD` — the rubric judge, a *fresh* invocation (builder/judge split,
+  the project's `BRIEF.md`; default `claude -p`).
 - `EVAL_DIR` — where the fixtures live (default `<repo>/evals`).
 
 The `claude -p` default is the kit's first headless-Claude call — **verify it against your

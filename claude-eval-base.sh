@@ -36,7 +36,7 @@
 #                   before trusting it — nothing here tests it end-to-end with a live model
 #                   (check the tool against the installed version, not memory).
 #   EVAL_JUDGE_CMD  the judge for rubric evals — a FRESH invocation (builder/judge split,
-#                   kickoff "Handing work over: the brief"). Default: `claude -p`.
+#                   the project's BRIEF.md). Default: `claude -p`.
 #   EVAL_DIR        where the *.eval.md fixtures live. Default: <repo>/evals.
 #
 # Run:   bash scripts/eval.sh                    (some sandboxes deny `chmod +x`; bash works)

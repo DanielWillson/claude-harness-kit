@@ -164,10 +164,11 @@ The rest arrives when a real event calls for it, not as one large change:
   it exists.
 - The first real credential brings `REFERENCE.md`, "Secrets". A second committer brings branch protection,
   CODEOWNERS and the audit in CI (`REFERENCE.md`, "Git and GitHub").
-- Work is handed over with the brief and reported with evidence levels, as in the kickoff. Copy
+- Work is handed over with the brief and reported with evidence levels (`REFERENCE.md`, "The brief" and
+  "Evidence levels and reports"). Copy
   `templates/BRIEF.md` unchanged to the repository root the first time, so later sessions can read it.
-- Parallel, unattended and long-running work come last. The kickoff's sections on them ("Unattended
-  running", "Long runs", "Parallel work", "Machine load") apply unchanged.
+- Parallel, unattended and long-running work come last. The table in `templates/CLAUDE.md`, "When to open the kit's
+  reference", names the `REFERENCE.md` heading for each; they apply unchanged.
 
 ## Done enough
 
@@ -184,8 +185,8 @@ list back.
 
 If the owner has asked for other work in the same breath, and it will outlast one session, do two things
 before that work and before the rest of this section: create the hand-off file, and copy
-`templates/WORKING-WITH-THE-OWNER.md` into the project with its `@` line in `CLAUDE.md` (kickoff, "Long
-runs"). They take minutes, and without them an interrupted run has nothing to resume from. In a trial, two
+`templates/WORKING-WITH-THE-OWNER.md` into the project with its `@` line in `CLAUDE.md`
+(`REFERENCE.md`, "Runs that outlast one session"). They take minutes, and without them an interrupted run has nothing to resume from. In a trial, two
 sessions in a row were stopped with no hand-off file because bringing the project up to date was last on
 the owner's list.
 

@@ -20,7 +20,7 @@ names them.
 - **Existing, working repository:** `claude-project-adoption.md`. Nothing is edited until the owner
   approves a written proposal.
 - **A project that already has this setup:** this skill does not apply. Work from the project's own
-  `CLAUDE.md` and `wiki/`.
+  `CLAUDE.md` and `wiki/`, and open a `REFERENCE.md` heading only when that `CLAUDE.md` names it.
 
 ## Files opened when a step calls for them
 

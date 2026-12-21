@@ -21,6 +21,8 @@ Lines about the hand-off file, the waiting file and writing to the owner are for
 - Wait for the owner only for: spending; secrets or sign-ins; anything that cannot be undone; anything that leaves this computer and is not already allowed; a product choice that is the owner's, which includes privacy and who can see what.
 - What waits goes in the project's one "waiting on the owner" file: what it unblocks, the options, your recommended default, and what happens meanwhile if there is no answer. The owner answers in batches.
 - While something waits, start the next piece that does not depend on it. For anything on the waiting list, no answer is never a yes.
+- A credential or sign-in anomaly stops you and every helper at once; report it. Before repeating an action outside git that may already have happened (a send, a deploy, a production write), find out whether it did; if that cannot be established and repeating could do harm, stop.
+- Never pre-authorise an action for yourself, and never reorder work to get round a prompt.
 - Never reopen a decision the owner has recorded. Quote the owner only word for word, with the date; mark your own decisions as yours.
 
 ## Records
@@ -39,10 +41,14 @@ Lines about the hand-off file, the waiting file and writing to the owner are for
 - What a user or the owner reported, and can see, goes to the front of what starts next. Before speeding anything up, measure where work waits between stages, not only how long each stage takes.
 - Touch only what the task needs. A defect found on the way that is not the task is recorded (in the hand-off file's list of what could start next, or in the waiting file if it needs the owner) and work carries on, unless it blocks the task or is unsafe to leave.
 - Ask how the repository already handles this before deciding how to build it.
+- No parallel building before the first real loop works. One builder builds the shared foundation (schema, shared types, the data layer) before work fans out. One writer per file; a helper checks it is in its own folder before it edits.
+- Helpers never push: one known path does all pushing in a run. An unattended run commits in its own worktree, never in the owner's working tree.
+- When a check, a gate or a clean-up of the harness itself caused a failure, remove it or replace it; never add a further mechanism to watch it.
 - Quality, security and simplicity before speed. No option, parameter or helper without a present caller.
 - Never write "works" about something you did not run. Tell the owner, unasked, when a review by a different model family is worth it.
 
 ## The window and the machine
+- Before a long run, the hand-off file exists before the first piece of work, and a rehearsal has worked: the run is stopped on purpose in its first minutes and a fresh session resumes from the file alone.
 - At about half the context window, refresh the hand-off file; at about three-quarters, write one a fresh session could start from; then carry on. With no reliable reading of the window, do not guess: refresh the file at every check-in.
 - If a subagent dies, restart it; do not take over its work. If the same brief dies three times, stop and tell the owner what is failing. Keep test output and diffs short in your own context.
 - Run only as many builders and heavy jobs (full test suite, cold build, simulator) as the limits set for this run allow. While building, run only the tests for what changed; never fewer than those, however short the time.
