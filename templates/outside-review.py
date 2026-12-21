@@ -54,6 +54,14 @@ REVIEWER = ["codex", "exec", "--ignore-user-config", "--strict-config",
             "-c", 'default_permissions="%s"' % PROFILE] + FENCE + [
             "--ephemeral", "--ignore-rules", "--color", "never", "-"]
 REVIEWER_NAME = "Codex CLI (OpenAI), able to read this repository only"
+# The tool is started by its real path, not through a link on PATH. It starts copies of itself under the
+# limits above, by the path it was started with; where that path is a link in a folder the limits do not
+# allow (`~/.local/bin/codex` -> `~/.codex/packages/...`), the copy cannot start and every review fails
+# with "execvp() ... Operation not permitted" (seen 2026-12-21, second machine). `--check` did not catch
+# it: `codex sandbox` starts no such copy. Only the live proof does.
+_found = shutil.which(REVIEWER[0])
+if _found:
+    REVIEWER[0] = os.path.realpath(_found)
 # `--ignore-user-config` also drops the model the owner chose, so those two lines, and nothing else, are
 # read from that file and passed on the command line (the first review, 2026-12-21, ran without them).
 USER_CONFIG = os.path.join("~", ".codex", "config.toml")

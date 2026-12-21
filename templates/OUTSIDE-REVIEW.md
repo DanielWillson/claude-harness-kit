@@ -227,6 +227,12 @@ limits have been proven again, and a decision about untrusted pull requests.
 
 ## 7. Known limits
 
+- **`--check` passing does not show a review will run.** On a second machine the tool was installed as a
+  link in a folder the limits do not allow; `--check` passed and every real call failed with
+  "execvp() ... Operation not permitted". The script now starts the tool by its real path. The live
+  proof is the only step that shows a real call works: do not skip it.
+- **The reviewer's tool does load the repository's `AGENTS.md`.** The same failure showed it trying to.
+  Expect the reviewer to read it as instructions.
 - **Secrets are caught by file name, not content.** A key pasted into an ordinary source file is sent.
   Run a real secret scanner first if that is a risk.
 - **Git history may be readable.** In a normal clone `.git` is inside the project folder, so assume an
