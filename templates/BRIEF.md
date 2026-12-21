@@ -86,7 +86,8 @@ agent that did not build it. Give it the complaint, the change and its parent co
 
 > 1. Try to break it by running it, with the inputs the complaint names. Rerun the check yourself. Open
 >    your report with what you exercised it on. For a change where the product meets something it does
->    not control (a device, a library, another service), a pass on test doubles alone is UNVERIFIED.
+>    not control (a device, a library, another service), a pass on test doubles alone leaves the real thing
+>    UNVERIFIED: say so beside whatever level the stand-in earned.
 > 2. Run each new test against the parent commit's code. A new test that passes there shows nothing about
 >    this change; say which do.
 > 3. Break the change on purpose, one piece at a time: alter or remove each line or value it added and run

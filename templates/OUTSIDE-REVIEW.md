@@ -224,7 +224,8 @@ first review.
    faults that predated the change.)
 4. Ask for one more case with the same cause per true finding. This found many related gaps for us.
 5. Group findings by cause before fixing. Six of our 15 could be closed by one design change. Where
-   several point at one missing rule, have the checker write that rule and rebuild around it.
+   several confirmed findings point at one missing rule, have the agent that checked them state the
+   rule; the builder then writes failing tests for the cases and changes the shared code to hold it.
 6. Write failing tests first, then fix, then review again.
 
 ## 6. When to use it

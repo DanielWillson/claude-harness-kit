@@ -22,8 +22,8 @@ A worktree is removed only if ALL of these hold. Anything else is kept, with the
   - no other worktree has a symlink pointing into it (a shared dependency folder);
   - it is not locked, is not the main worktree, and is not where this command is running;
   - nothing in it has been touched for --min-idle-hours (default 12).
-    (This is also what protects a worktree just created: a new branch with no commits is
-    "merged by ancestry" too.)
+    (This is also what protects a worktree just created: a new branch started from the base branch is
+    "merged by ancestry" too, until its first commit.)
 
 Known limits, stated plainly:
   - A squash or rebase merge leaves no ancestry, so such a worktree is KEPT and reported as
