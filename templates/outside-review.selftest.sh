@@ -23,8 +23,20 @@ for t in git python3 bash cat sleep; do ln -s "$(command -v $t)" "$FX/bin/$t"; l
 cat > "$FX/bin/codex" <<'FAKE'
 #!/usr/bin/env bash
 [ "${1:-}" = "--version" ] && { echo "codex-cli 0.0.0-fake"; exit 0; }
+if [ "${1:-}" = "sandbox" ]; then
+  while [ "$1" != "-C" ]; do shift; done; cd "$2" || exit 1; shift 2
+  case "$(cat "$FAKE_DIR/fence" 2>/dev/null || echo good)" in
+    good)   cat readable.txt; echo "Operation not permitted" >&2; exit 1 ;;
+    out)    cat readable.txt ../outside.txt ;;
+    env)    cat readable.txt .env ;;
+    write)  cat readable.txt; echo x > written.txt ;;
+    broken) echo "sandbox_apply: Operation not permitted" >&2; exit 71 ;;
+  esac
+  exit 0
+fi
 printf '%s\n' "$@" > "$FAKE_DIR/args"
 cat > "$FAKE_DIR/prompt"
+[ -f "$FAKE_DIR/says" ] && cat "$FAKE_DIR/says" >&2
 case "$(cat "$FAKE_DIR/mode")" in
   findings) echo "1. app.py:2 — the total is never saved. Evidence: line 2. Wrong if a test shows it saved." ;;
   none)     echo "no findings" ;;
@@ -34,7 +46,7 @@ case "$(cat "$FAKE_DIR/mode")" in
 esac
 FAKE
 chmod +x "$FX/bin/codex"
-export FAKE_DIR="$FX"
+export FAKE_DIR="$FX" HOME="$FX/home"; mkdir -p "$FX/home"
 
 G init -q "$FX/repo" && cd "$FX/repo" || exit 1
 echo 'print(1)' > app.py && G add app.py && G commit -qm base && G branch -q base-point
@@ -52,12 +64,14 @@ echo "reviewed"
 R findings base-point req.md
 f="$(ls reviews/outside-*.md 2>/dev/null | head -1)"
 [ "$rc" -eq 0 ] && last | grep -q "^RESULT: REVIEWED — the reviewer's findings are in reviews/outside-" \
-    && [ -n "$f" ] && grep -q "^- Answered by: Codex CLI (OpenAI), read-only mode (codex-cli 0.0.0-fake)" "$f" \
+    && [ -n "$f" ] && grep -q "^- Answered by: Codex CLI (OpenAI), able to read this repository only (codex-cli 0.0.0-fake)" "$f" \
     && grep -q "^- Base: base-point ($(git rev-parse base-point))" "$f" && grep -q "^- Head: $(git rev-parse HEAD)" "$f" \
     && grep -q "claim to check, not a verdict" "$f" && grep -q "app.py:2" "$f" \
     && ok "happy path: answer saved with tool, model, base, head and 'claim to check'" || bad "happy path: rc $rc, $(last)"
-grep -qx -- "-s" "$FX/args" && grep -qx "read-only" "$FX/args" && grep -qx -- "-" "$FX/args" && grep -qx exec "$FX/args" \
-    && ok "the reviewer was run as 'exec -s read-only', prompt on stdin" || bad "reviewer args: $(tr '\n' ' ' < "$FX/args")"
+! grep -qx -- "-s" "$FX/args" && grep -qx -- "--ignore-user-config" "$FX/args" && grep -qx -- "--strict-config" "$FX/args" \
+    && grep -qx 'default_permissions="outside-review"' "$FX/args" && grep -q '":workspace_roots"={"."="read","\*\*/.env"="deny"' "$FX/args" \
+    && grep -qx -- "-" "$FX/args" && grep -qx exec "$FX/args" \
+    && ok "the reviewer was run with the project-only profile, prompt on stdin" || bad "reviewer args: $(tr '\n' ' ' < "$FX/args")"
 grep -q "The total is saved." "$FX/prompt" && grep -q "^+total = 2" "$FX/prompt" \
     && ok "the prompt carries the requirements and the diff" || bad "prompt contents"
 rm -rf reviews
@@ -67,6 +81,33 @@ R none base-point --out reviews/r1.md
 R none base-point --out reviews/r1.md
 [ "$rc" -eq 1 ] && last | grep -q "already exists" && ok "an existing answer file is never overwritten" || bad "overwrite: rc $rc, $(last)"
 rm -rf reviews
+
+echo "model"
+R none base-point --out reviews/m0.md
+grep -q "asked for none named, so the tool's built-in default" reviews/m0.md && ! grep -q '^model=' "$FX/args" \
+    && ok "no settings file: the answer says no model was named" || bad "no settings: $(grep Model: reviews/m0.md)"
+mkdir -p "$HOME/.codex"
+printf '# mine\nmodel = "fake-6.3-big"  # best\nmodel_reasoning_effort = "high"\nsandbox_mode = "danger-full-access"\n[profiles.x]\nmodel = "wrong-one"\n' > "$HOME/.codex/config.toml"
+printf 'model: fake-6.3-big\n' > "$FX/says"
+R none base-point --out reviews/m1.md
+grep -qx 'model="fake-6.3-big"' "$FX/args" && grep -qx 'model_reasoning_effort="high"' "$FX/args" \
+    && grep -q "asked for fake-6.3-big, reasoning effort high; the tool reported fake-6.3-big" reviews/m1.md \
+    && ok "the owner's model and effort are passed on, and the answer names them" || bad "model: $(tr '\n' ' ' < "$FX/args")"
+! grep -q "danger-full-access\|wrong-one" "$FX/args" && grep -qx -- "--ignore-user-config" "$FX/args" \
+    && ok "nothing else in the settings file is passed on" || bad "other settings leaked"
+printf 'model = "a\" -c x=\"y"\n' > "$HOME/.codex/config.toml"; R none base-point --out reviews/m2.md
+! grep -q '^model=' "$FX/args" && ok "a malformed model name is not passed on" || bad "malformed model passed"
+rm -rf reviews "$HOME/.codex" "$FX/says"
+
+echo "limits"
+for m in out env write broken; do
+  echo "$m" > "$FX/fence"; R findings base-point
+  [ "$rc" -eq 2 ] && last | grep -q "nothing was sent" && [ ! -e "$FX/prompt" ] && no_review_files \
+      && ok "limits fail ($m): nothing is sent" || bad "limits $m: rc $rc, $(last)"
+done
+echo good > "$FX/fence"; R findings --check
+[ "$rc" -eq 0 ] && last | grep -q "^RESULT: LIMITS HOLD" && [ ! -e "$FX/prompt" ] && ok "--check sends nothing" || bad "check: rc $rc, $(last)"
+[ -z "$(ls -d "$HOME"/.outside-review-check-* 2>/dev/null)" ] && ok "dummy files are removed" || bad "dummy files left"
 
 echo "refused"
 G checkout -q -b secrets-case && mkdir -p config secrets && echo x > config/.envrc && echo y > secrets/db.txt && echo z > deploy.key

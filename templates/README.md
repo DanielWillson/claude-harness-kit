@@ -58,6 +58,8 @@ to the agent (`Edit` and `Write` denies and `sandbox.filesystem.denyWrite`; the 
 | `github-level.selftest.sh` | beside the copy | Run with `bash <selftest> <tool>`; it uses a fake `gh`, nothing reaches GitHub. |
 | `outside-review.py` | the owner's `~/.local/bin/outside-review`, only where the owner allows code to go to another provider | Sends `git diff BASE...HEAD` and a requirements file to another company's model in its read-only mode; saves the answer as a claim to check. Needs the settings exception in "Outside review". |
 | `outside-review.selftest.sh` | used from the kit | Run with `bash <selftest> <tool>`; it uses a fake reviewer, nothing is sent. |
+| `OUTSIDE-REVIEW.md` | read from the kit | The guide to the wrapper: set-up steps for the owner, running a review, handling the answer, known limits. |
+| `outside-review-prove-live.py` | run by the owner from the kit | One small real call showing a live review obeys the file limits. Once per upgrade of the reviewer's tool. |
 | `contract-no-loss.py` | used from the kit | Adoption of a repository with a long contract: `python3 contract-no-loss.py OLD NEW [PAGE ...]` fails unless every sentence of the old contract is present word for word in the new one or in a page it names. It does not prove a moved rule is still read. |
 | `contract-no-loss.selftest.sh` | used from the kit | Run with `bash <selftest> <tool>`. |
 
