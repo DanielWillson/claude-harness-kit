@@ -88,7 +88,7 @@ exist but are not set up by default are listed in `REFERENCE.md`, "Other".
   continues. Anything that cannot be undone, spends money, leaves the computer, involves secrets or
   sign-ins, or is the owner's product choice waits.
 - **A long run keeps its state in one hand-off file** and sets its own limits for the computer from what
-  the computer actually has free (kickoff, "Long runs" and "Machine load").
+  the computer actually has free (`REFERENCE.md`, "Runs that outlast one session" and "Machine limits").
 - **Knowledge lives in the repository,** in `CLAUDE.md`, the wiki, the spec and commit bodies, and is
   checked against the code. The code wins over a stale document.
 - **Nothing in a project's setup needs the owner's regular attention.** That is the aim, and nothing here
@@ -116,7 +116,7 @@ exist but are not set up by default are listed in `REFERENCE.md`, "Other".
   restarts one); the GitHub levels for who may merge; the Windows guidance (read from documentation in
   December 2026); the commands for placing the machine-level file; the guard's own canary in a live
   session; the thin-worktree settings; installation by someone other than the
-  owner; the "Long runs" and "Machine load" rules and `claude-machine-state.py` over a real run; the
+  owner; the long-run and machine-limit rules and `claude-machine-state.py` over a real run; the
   recurring check-in prompt (`/loop`); whether the `@WORKING-WITH-THE-OWNER.md` line loads in the main
   session and in helpers without an approval prompt.
 

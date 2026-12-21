@@ -73,6 +73,22 @@ The owner's lists, made before any emergency. `scripts/audit.sh` warns while a s
   start (`git show <the run's branch>:<HANDOFF.md>` from another checkout). Waiting on the owner: `<WAITING-ON-OWNER.md>`.
 - Handing work to an agent: `BRIEF.md` (copied from the kit unchanged).
 
+## When to open the kit's reference
+The kit is at `<path to the kit on this computer>` and stays outside this repository; a cloud session and
+another person's clone do not have it, and work from this file alone. At each moment below, open the
+heading in the kit's `REFERENCE.md` and read its "In short" list first, where it has one.
+
+| When | Heading |
+|---|---|
+| The owner hands over work and leaves; any run nobody will watch | "Unattended running and reporting" |
+| An action outside git while the owner is away | "Pre-authorised actions" |
+| Work that will outlast this session; a fresh session finds a hand-off file with work in flight | "Runs that outlast one session" |
+| Starting a helper or a second builder | "Parallel work and subagents" |
+| Before starting agents or heavy jobs, and at every check-in | "Machine limits", inside "Runs that outlast one session" |
+| A document the owner must review or decide from; a new version handed to the owner | "Evidence levels and reports"; "Stages of done", inside "Runs that outlast one session" |
+| A review rejected twice; a fix that failed; about to add a watcher, a gate, a queue or a timer | "Models and review", "Bugs" and "What not to adopt early", inside "Runs that outlast one session" |
+| After a Claude Code upgrade | "Wall test" and "Canaries": run the machine-level proofs again |
+
 ## Commands and quirks
 - test: `<command>`; lint: `<command>`; run: `<command>`
 - <One line for each thing about this machine, mount or target that a new session would trip on.>

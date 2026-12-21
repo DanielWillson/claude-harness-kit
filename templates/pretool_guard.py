@@ -24,7 +24,7 @@ WHY SHIP A HOOK AT ALL (the kit's default is deny rules; this is the power optio
 HONEST LIMIT (a regex is a sieve, never a boundary)
   Forms that SPLIT the command text still evade — `subprocess.run(["gh","auth","token"])`,
   or a command assembled from shell variables. The real boundary is capability-removal
-  (fan-out workers don't push/fetch — kickoff "Parallel work") + the OS sandbox. This guard
+  (fan-out workers don't push/fetch — REFERENCE.md "Parallel work and subagents") + the OS sandbox. This guard
   raises the cost of the easy leaks; it does not make leaking impossible. The self-test
   (pretool_guard.selftest.sh) pins BOTH the forms it catches and the ones it does not.
 

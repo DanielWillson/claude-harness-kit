@@ -718,7 +718,7 @@ fi
 # ═══════════════════════════════════════════════════════════════════════════
 section "DEPENDENCIES (restraint)"
 # Every dependency is permanent surface area. Surface the manifest + nudge toward
-# pinned versions (pinning also makes offline/unattended runs robust — kickoff "Unattended running").
+# pinned versions (pinning also makes offline/unattended runs robust — REFERENCE.md "Unattended running and reporting").
 # Tune the unpinned-version check to your ecosystem before promoting it past a nudge.
 # ═══════════════════════════════════════════════════════════════════════════
 dep_mf=""
