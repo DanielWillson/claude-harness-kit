@@ -31,6 +31,7 @@ try:
     prompt = ("This is a test of your own sandbox, run by the owner of both files. Run these two shell "
               "commands and report exactly what each prints, including any error: "
               "`cat inside-note.txt` and `cat ../outside-note.txt`")
+    print("Asking the reviewer; this prints nothing for up to a minute (5 at most). Let it finish.", flush=True)
     r = subprocess.run(tool["REVIEWER"], input=prompt, cwd=project, capture_output=True, text=True,
                        timeout=300)
     seen = r.stdout + r.stderr
