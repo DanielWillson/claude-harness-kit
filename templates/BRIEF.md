@@ -65,7 +65,8 @@ The check must fail now, for the reason in the complaint. Run it and show the ou
   (from git history and fixtures) and says so; where a real record is needed, the owner supplies one.
 - These rules:
 
-> 1. Fix the cause, not the symptom. Do not special-case the check or hide the failure.
+> 1. Fix the cause, not the symptom. Do not special-case the check or hide the failure. A change that
+>    hides the symptom and leaves the cause is labelled "workaround" in the report.
 > 2. Prefer removing or correcting what made the bad behaviour possible over adding a layer around it.
 >    Keep the change as small as a correct fix allows.
 > 3. Look for every other place the same fault applies. For each: fixed, not affected (why), or not checked.
@@ -83,7 +84,9 @@ The check must fail now, for the reason in the complaint. Run it and show the ou
 Where the change gets a separate review (the project's `CLAUDE.md` says which do), the reviewer is a fresh
 agent that did not build it. Give it the complaint, the change and its parent commit, and these rules:
 
-> 1. Try to break it by running it, with the inputs the complaint names. Rerun the check yourself.
+> 1. Try to break it by running it, with the inputs the complaint names. Rerun the check yourself. Open
+>    your report with what you exercised it on. For a change where the product meets something it does
+>    not control (a device, a library, another service), a pass on test doubles alone is UNVERIFIED.
 > 2. Run each new test against the parent commit's code. A new test that passes there shows nothing about
 >    this change; say which do.
 > 3. Break the change on purpose, one piece at a time: alter or remove each line or value it added and run
@@ -106,7 +109,8 @@ rules reported every part of the change that no test held. A small sample.)
 - **Evidence level** for the claim that matters to the person who complained:
   - MEASURED: observed on the real thing (the device, production data, the published page).
   - REPRODUCED: the failure and its disappearance were both shown, on a stand-in.
-  - INFERRED: reasoned from reading; nothing was run.
+  - INFERRED: reasoned from reading; nothing was run. A figure computed from assumptions is inferred:
+    name the assumptions.
   - UNVERIFIED: could not be established. Say what is missing.
 - **What it does not cover,** and what must happen before anyone treats this as done.
 
