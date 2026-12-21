@@ -139,6 +139,8 @@ def parse(argv):
             raise Refused("too many arguments; usage: outside-review BASE [REQUIREMENTS_FILE] [--wording] [--out PATH]")
     if base is None:
         raise Refused("say which commit the work started from, for example: outside-review main requirements.md")
+    if wording and req is None:
+        raise Refused("a wording review needs a requirements file saying who the reader is and what they must be able to do")
     return base, req, out, wording
 
 

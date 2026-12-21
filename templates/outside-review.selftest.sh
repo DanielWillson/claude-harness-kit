@@ -197,6 +197,9 @@ PY
     && grep -qx 'default_permissions="outside-review"' "$FX/args" && grep -q '":workspace_roots"={"."="read","\*\*/.env"="deny"' "$FX/args" \
     && ok "--wording sends the wording instructions, under the same limits and data markers, and says so in the answer" \
     || bad "wording: rc $rc, $(last)"
+R findings base-point --wording
+[ "$rc" -eq 1 ] && last | grep -q "needs a requirements file" && [ ! -f "$FX/prompt" ] \
+    && ok "--wording with no requirements file refuses and sends nothing" || bad "wording without reader: rc $rc, $(last)"
 R findings base-point req.md --wording=loose
 [ "$rc" -eq 1 ] && [ ! -f "$FX/prompt" ] && ok "an unknown form of the flag refuses and sends nothing" || bad "wording flag: rc $rc, $(last)"
 

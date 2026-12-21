@@ -214,9 +214,12 @@ The "known and accepted" list matters most. It stops the review being spent on t
 review tells the reviewer to leave out style, so it says nothing useful about words. `--wording` keeps
 every limit and swaps only the fixed instructions: the reviewer reads as the person named in the
 requirements page and reports what is wrong, ambiguous, unexplained or missing, with a suggested
-wording for each. Say in the requirements page who the reader is and what they must be able to do.
+wording for each. It needs a requirements page saying who the reader is and what they must be able to do, and
+refuses without one.
 The instructions are fixed in the script; they cannot be passed in. (Added December 2026 after a
-second project needed it and ran the script through its own wrapper.)
+second project needed it. First tried on this kit's own text: nine findings in under a minute, seven
+of them right on checking. A file that contains a reviewer prompt gets reported as an instruction in
+the data; that is the rule working.)
 
 **To review existing code** that is not a recent change, make a separate clone, build a base commit
 without those files and a second commit that adds them, and review the difference. We did this for our
