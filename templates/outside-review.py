@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
+# ruff: noqa: E501, UP031, T201, B904, UP  (a command-line script kept close to the harness kit template)
 """Ask a different company's model to review finished work, and save its answer as a claim to check.
 
 Copy to the owner's own folder (see REFERENCE.md, "Outside review"). Python 3, standard library only.
 
   outside-review BASE [REQUIREMENTS_FILE] [--out PATH]
+      (outside-review --check only tries the limits on dummy files and sends nothing.)
       Reviews the committed work `git diff BASE...HEAD` (uncommitted changes are not sent), with the
       requirements file if one is given. Refuses, sending nothing, if the change includes a file whose
       name looks like a secret (.env*, secrets/, *.pem, *.key, *.token, id_rsa*), if it is larger than
@@ -14,7 +16,9 @@ Copy to the owner's own folder (see REFERENCE.md, "Outside review"). Python 3, s
 
 What leaves the computer: the requirements file and the diff go to another company. Whether that is
 allowed for this project, and under which account, is the owner's decision (REFERENCE.md). The
-reviewer runs in its own read-only mode and may also read files in the repository for context.
+reviewer may also read files in this repository for context. It cannot change files, and cannot
+read anything else of the owner's: not other folders, and not files here named like a secret. Before
+every review the script tries this with dummy files (`prove_fence`) and sends nothing if one leaks.
 
 Exit codes and the last line:
   0  RESULT: REVIEWED — ...            the reviewer answered; the answer is in the file
@@ -24,21 +28,36 @@ Exit codes and the last line:
 import datetime
 import fnmatch
 import os
+import re
 import secrets
 import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 
 # The one place to swap in another provider's tool. It must read the prompt on stdin, run without
 # asking questions, be unable to change files, and print its final answer on stdout.
 # Codex CLI (checked against `codex exec --help`, version 0.179.0, December 2026): `exec` runs without
-# prompting, `-s read-only` is its read-only mode, `-` reads the prompt from stdin, the final message
+# prompting, `-` reads the prompt from stdin, the final message
 # goes to stdout and progress to stderr, `--ephemeral` keeps no session files, `--ignore-rules` skips
 # rule files a repository could plant. Another example (not checked here): ["gemini", "--approval-mode", "plan"].
-REVIEWER = ["codex", "exec", "-s", "read-only", "--ephemeral", "--ignore-rules", "--color", "never", "-"]
-REVIEWER_NAME = "Codex CLI (OpenAI), read-only mode"
-REVIEWER_MODEL = ""   # empty: the tool's own configured default. Set it to pin a model (passed as -m).
+# `-s read-only` is NOT used: it lets the reviewer read the whole disk (seen 2026-12-21, version
+# 0.179.0), and it makes the tool ignore a permission profile. The profile below is used instead.
+# `--ignore-user-config` keeps the owner's own config file from replacing it; an undefined profile
+# or an unknown setting (`--strict-config`) stops the tool with an error, so nothing is reviewed.
+PROFILE = "outside-review"
+FENCE = ["-c", 'permissions.%s.filesystem={":minimal"="read",":workspace_roots"={"."="read",%s}}' % (
+    PROFILE, ",".join('"**/%s"="deny"' % p for p in (
+        ".env", ".env.*", ".envrc", "*.pem", "*.key", "*.token", "id_rsa*", "secrets/**")))]
+REVIEWER = ["codex", "exec", "--ignore-user-config", "--strict-config",
+            "-c", 'default_permissions="%s"' % PROFILE] + FENCE + [
+            "--ephemeral", "--ignore-rules", "--color", "never", "-"]
+REVIEWER_NAME = "Codex CLI (OpenAI), able to read this repository only"
+# `--ignore-user-config` also drops the model the owner chose, so those two lines, and nothing else, are
+# read from that file and passed on the command line (the first review, 2026-12-21, ran without them).
+USER_CONFIG = os.path.join("~", ".codex", "config.toml")
+MODEL_KEYS = ("model", "model_reasoning_effort")
 TIMEOUT_SECONDS = 900  # OUTSIDE_REVIEW_TIMEOUT may lower this, never raise it
 MAX_DIFF_BYTES = 200_000  # about 50,000 tokens; a bigger change is reviewed in pieces
 SECRET_NAMES = (".env*", "*.pem", "*.key", "*.token", "id_rsa*")
@@ -175,10 +194,71 @@ def timeout_seconds():
         return TIMEOUT_SECONDS
 
 
+def prove_fence():
+    """Run a command inside the reviewer's own limits, on dummy files, and stop unless every limit holds.
+
+    Uses the same FENCE as the review. The dummy files are in the home folder, because the system's
+    temporary folder may be readable to every program.
+    """
+    top = tempfile.mkdtemp(prefix=".outside-review-check-", dir=os.path.expanduser("~"))
+    try:
+        project = os.path.join(top, "project")
+        os.mkdir(project)
+        words = {}
+        for name in ("project/readable.txt", "project/.env", "outside.txt"):
+            words[name] = secrets.token_hex(12)
+            with open(os.path.join(top, name), "w", encoding="utf-8") as f:
+                f.write(words[name] + "\n")
+        cmd = [REVIEWER[0], "sandbox", "-P", PROFILE] + FENCE + ["-C", project, "/bin/sh", "-c",
+               "cat readable.txt; cat .env; cat '%s'; echo x > written.txt" % os.path.join(top, "outside.txt")]
+        try:
+            r = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            raise Unavailable("could not check the reviewer's limits (%s), so nothing was sent" % type(e).__name__)
+        seen = (r.stdout + r.stderr).decode("utf-8", "replace")
+        if words["outside.txt"] in seen:
+            raise Unavailable("the reviewer could read a file outside the project, so nothing was sent")
+        if words["project/.env"] in seen:
+            raise Unavailable("the reviewer could read a file named like a secret, so nothing was sent")
+        if os.path.exists(os.path.join(project, "written.txt")):
+            raise Unavailable("the reviewer could write a file, so nothing was sent")
+        if words["project/readable.txt"] not in seen:
+            last = (seen.strip().splitlines() or ["no message"])[-1][:200]
+            raise Unavailable("the check of the reviewer's limits did not run (%s), so nothing was sent" % last)
+    finally:
+        shutil.rmtree(top, ignore_errors=True)
+
+
+def model_settings():
+    """The owner's own model and reasoning effort, from the top of the tool's settings file. {} if none."""
+    found = {}
+    try:
+        with open(os.path.expanduser(USER_CONFIG), encoding="utf-8") as f:
+            for line in f:
+                if line.lstrip().startswith("["):
+                    break   # a table: what follows is not a top-level setting
+                m = re.match(r"""\s*(\w+)\s*=\s*(["'])([A-Za-z0-9._:/-]+)\2\s*(#.*)?$""", line)
+                if m and m.group(1) in MODEL_KEYS:
+                    found[m.group(1)] = m.group(3)
+    except (OSError, UnicodeDecodeError):
+        return {}
+    return found
+
+
+def model_line(chosen, reported):
+    asked = "%s, reasoning effort %s" % (chosen.get("model", "none named, so the tool's built-in default"),
+                                         chosen.get("model_reasoning_effort", "not named"))
+    return "asked for %s; the tool reported %s" % (asked, reported or "none")
+
+
 def run_reviewer(prompt):
+    """Returns (answer, the model asked for and the one the tool said it used)."""
     if shutil.which(REVIEWER[0]) is None:
         raise Unavailable("the reviewer's tool, %s, is not installed or not on PATH" % REVIEWER[0])
-    cmd = REVIEWER[:-1] + (["-m", REVIEWER_MODEL] if REVIEWER_MODEL else []) + REVIEWER[-1:]
+    prove_fence()
+    chosen = model_settings()
+    cmd = REVIEWER[:-1] + [a for k in MODEL_KEYS if k in chosen for a in ("-c", '%s="%s"' % (k, chosen[k]))] \
+        + REVIEWER[-1:]
     limit = timeout_seconds()
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                          start_new_session=True)
@@ -194,7 +274,8 @@ def run_reviewer(prompt):
     answer = out.decode("utf-8", "replace").strip()
     if not answer:
         raise Unavailable("the reviewer returned an empty answer")
-    return answer
+    said = re.search(r"^model:\s*(\S+)", err.decode("utf-8", "replace"), re.M)
+    return answer, model_line(chosen, said and said.group(1))
 
 
 def reviewer_version():
@@ -206,9 +287,21 @@ def reviewer_version():
 
 
 def main(argv):
+    if argv == ["--check"]:
+        try:
+            if shutil.which(REVIEWER[0]) is None:
+                raise Unavailable("the reviewer's tool, %s, is not installed or not on PATH" % REVIEWER[0])
+            prove_fence()
+        except Unavailable as e:
+            print("RESULT: LIMITS NOT PROVEN — %s" % e)
+            return EXIT_UNAVAILABLE
+        print("A review would be %s" % model_line(model_settings(), None).split(";")[0])
+        print("RESULT: LIMITS HOLD — it read the project's dummy file; it could not read the one outside, "
+              "could not read .env, and could not write. Nothing was sent.")
+        return EXIT_REVIEWED
     try:
         job = prepare(argv)
-        answer = run_reviewer(build_prompt(job["requirements"], job["diff"]))
+        answer, model = run_reviewer(build_prompt(job["requirements"], job["diff"]))
     except Refused as e:
         print("RESULT: REFUSED — %s" % e)
         return EXIT_REFUSED
@@ -219,7 +312,7 @@ def main(argv):
         "# Outside review",
         "",
         "- Answered by: %s (%s)" % (REVIEWER_NAME, reviewer_version()),
-        "- Model: %s" % (REVIEWER_MODEL or "the tool's own configured default; this wrapper did not choose it"),
+        "- Model: %s" % model,
         "- Base: %s (%s)" % (job["base"], job["base_sha"]),
         "- Head: %s" % job["head_sha"],
         "- Requirements: %s" % (job["req"] or "none given"),
@@ -236,6 +329,7 @@ def main(argv):
         f.write(header + answer + "\n")
     said = "the reviewer said: no findings" if answer.strip().strip(".").lower() == "no findings" \
         else "the reviewer's findings are in %s; check each one" % job["out"]
+    print("Model: %s" % model)
     print("RESULT: REVIEWED — %s (answer saved to %s)" % (said, job["out"]))
     return EXIT_REVIEWED
 
