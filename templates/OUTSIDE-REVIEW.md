@@ -129,6 +129,9 @@ which an agent should do for itself.
    codex login status
    ```
 
+   `codex login status` says how it is signed in ("using ChatGPT"), not which account. With more than
+   one account, check in the reviewer's own app which is signed in.
+
 2. **Decide what may be sent, and under which account.** Check that account's data and training terms
    first; business and personal plans can differ. Record the decision in the repository.
 
@@ -150,11 +153,19 @@ which an agent should do for itself.
    ```
 
    Add to an existing list instead of replacing it. **Exclude the script, never `codex` itself:**
-   excluding `codex` would let an agent run it with any options and any prompt.
+   excluding `codex` would let an agent run it with any options and any prompt. Where that file is the
+   machine-level one on macOS, this adds the one entry and leaves the rest alone (it asks for the
+   owner's password; change the path to yours):
+
+   ```bash
+   sudo python3 -c 'import json;p="/Library/Application Support/ClaudeCode/managed-settings.json";d=json.load(open(p));e=d.setdefault("sandbox",{}).setdefault("excludedCommands",[]);r="/Users/YOU/.local/bin/outside-review *";e.append(r) if r not in e else None;json.dump(d,open(p,"w"),indent=2)'
+   ```
 
 5. **Choose whether each review asks first.** Put the rule below under `permissions.ask` to approve
    each send, or `permissions.allow` to skip the prompt. Our owner chose `allow`. Because the path
-   names a home folder, it belongs in machine-only settings (`.claude/settings.local.json`).
+   names a home folder, it belongs in machine-only settings (`.claude/settings.local.json`). Put that
+   file in the folder the sessions are started in: a session started above the repository does not
+   load the repository's own. Sessions already running load it only after a restart.
 
    ```json
    {"permissions": {"ask": ["Bash(/Users/YOU/.local/bin/outside-review *)"]}}
@@ -169,7 +180,7 @@ which an agent should do for itself.
    ```
 
    The first uses a fake reviewer. The second tests the real limits and sends nothing. The third makes
-   one real call, because `--check` uses `codex sandbox` while a review uses `codex exec`, and showing
+   one real call (it prints nothing for up to a minute while it waits; let it finish), because `--check` uses `codex sandbox` while a review uses `codex exec`, and showing
    that one obeys does not show the other does.
 
 7. **Try a toy repository first.** Plant two known bugs, review it, and see whether both come back.
