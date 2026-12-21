@@ -231,6 +231,14 @@ Ours is started on purpose, never automatically. The owner agreed to use it for:
 - work that has needed several rounds of Claude review;
 - whenever the owner asks.
 
+A second project, running a merge queue on one machine, agreed a trial of five before making any rule,
+and added one trigger from its own history: a change that depends on another company's service
+answering in a way the tests only imitate (there, a sync that passed every test and worked in neither
+direction). Its limits: two a day at most, one at a time, beside its own review, never holding the
+queue by itself; only a finding a different agent has reproduced blocks a change. The reviewer sees
+only the folder it runs in, so harness scripts kept in another repository are out of its reach. And
+the first send of a private repository's code to another company waits for the owner's word.
+
 We skip documents, wording, and small fixes that already have a test. It runs once per piece of work,
 after Claude's own reviews and before the owner sees the pull request. It is not a CI step here because
 it relies on one person's machine and sign-in. For CI you would need an API key, a runner where the
