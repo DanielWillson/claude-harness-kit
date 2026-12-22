@@ -22,15 +22,24 @@ proposal in step 3.
   `.claude/settings.json`, and what does it allow? Who else commits? What are the real sensitive paths?
   Is each git hook switched on in this clone (`git config core.hooksPath`), not merely present as a file?
   Which connected tools in this session can change other systems, and does anything limit them?
-- **An earlier kit:** if kit files are already here, find the commit they came from (the "Harness seeded
-  from" line in `CLAUDE.md`, else `HARNESS_LOG.md`) and list what an earlier review declined. Older copies
-  carry faults since fixed. Two to look for: a wiki engine whose `reconcile` moves its marker every time
-  it runs (do not run it in this read-only step), and a hook that commits automatically (the kit ships
-  none now). Does anything here commit by itself?
+- **An earlier kit:** check first whether this repository was already set up from the kit. If kit files
+  are here, find the commit they came from (the "Harness seeded from" line in `CLAUDE.md`, else
+  `HARNESS_LOG.md`, which older kits seeded), list what an earlier review declined, and work from "When
+  the kit has moved on" at the end of this guide, using steps 1 to 3 for the evaluation and proposal.
+  Older copies carry faults since fixed. Three to look for: a wiki engine whose `reconcile` moves its
+  marker every time it runs (do not run it in this read-only step); an audit that looks for a rule's
+  text anywhere in the settings file, so a rule moved from `deny` to `allow` still passes; and a hook
+  that commits automatically (the kit ships none now). Removing that hook is the owner's decision, and
+  it also touches the audit checks that assert it, its status message in settings, comments in the
+  commit hook and any page that documents it. Files an older kit seeded and no longer does
+  (`HARNESS_LOG.md`, `HARNESS_MANIFEST.md`, the eval runner) stay if the project uses them.
 - **Do the existing checks run where agents run them?** Run the audit, the tests and the lint from
   inside an agent session and read the cause of each failure. A check that cannot start under the
   sandbox (a cache folder it may not write) has not been checking anything. Compare this computer's
-  machine-level `sandbox.filesystem.allowWrite` with `templates/managed-settings.template.json`.
+  machine-level file with `templates/managed-settings.template.json`, key by key, and list what it lacks.
+- **This session's own tools:** list the tool servers this session has and match them against the
+  project's own servers and production systems. A connected tool that reaches the project's real data
+  is the first thing to report.
 - **Recovery:** read the runbook's stop, revoke and restore steps against what is deployed today. Which
   data could not be recreated, and is there a backup of it?
 - **Evidence:** what does `git log` show breaks repeatedly? Where do the tests exercise real behaviour?
@@ -63,8 +72,13 @@ one or two screens: what is wrong today that matters, what you would do, and the
 answered without the rest. The inventory, the comparisons and the method go in files the page links to,
 not in the page. A decision the owner cannot answer from its own paragraph is not ready to ask.
 
-- Working papers (the inventory, the questions, the proposal) go in one new untracked folder, named to
-  the owner first. That is the only write before the yes.
+- Working papers (the inventory, the questions, the proposal) go in one new untracked folder inside the
+  repository, so the owner can open them from the app, named to the owner first. That is the only write
+  before the yes. The kit is read, never changed.
+- The page puts decisions first. Where "one or two screens" and "each decision answerable alone"
+  conflict, the second wins: six decisions written that way run to about 1,200 words.
+- Before a helper's inventory reaches the owner, the main session rechecks the claims that would cost
+  most if wrong.
 - A decision the owner has recorded is listed, not proposed again, even where the kit is stricter.
 - The proposal always carries the decision "How work is run here" (kickoff, Step 5, item 10), with your
   recommendation and what each answer keeps ready, unless the owner has already recorded it. It is never
@@ -82,16 +96,20 @@ not in the page. A decision the owner cannot answer from its own paragraph is no
   and protected, the agent may also be unable to switch branches or merge across the change: the commit
   and the final merge are then the owner's too. Say so in the proposal.
 - If no reviewer from a different model family is available, say in the pull request that every fresh
-  read was by the same family. Render it with
-`python3 templates/review-page/review.py PROPOSAL.md -o proposal.review.html` if it holds decisions for
-the owner. Edits begin after a yes. No answer is not a yes: what changes in a working repository is the
+  read was by the same family.
+- If the proposal holds decisions for the owner, render it:
+  `python3 templates/review-page/review.py PROPOSAL.md -o proposal.review.html`. Mark your
+  recommended option with `[default]`; the script's opening comment gives the format.
+
+Edits begin after a yes. No answer is not a yes: what changes in a working repository is the
 owner's choice. Once it is approved, kickoff rule 5 applies inside it: a choice that can be undone you
 make and record; anything else waits.
 
 ## 3a. When the repository already has a developed contract
 
 Some repositories have more rules than the kit does. There the work is reorganising without loss, not
-adding. Do these before the proposal, and put their results in it.
+adding. Do these before the proposal, and put their results in it. Where no rule will be moved, cut or
+reworded (the change only adds enforcement), the first two below are enough: skip the rest and say so.
 
 - **Inventory first.** List every rule in the existing contract and settings, and what enforces each (a
   settings rule, a named test, a check, or nothing). After the change every one is accounted for: kept,
@@ -131,7 +149,7 @@ adding. Do these before the proposal, and put their results in it.
 
 The repository's settings are the same as for a new project and are not optional: kickoff Steps 0, 2 and
 3 (the machine-level rules, the committed `.claude/settings.json` with its secret denies and `ask` rules
-on push and merge, and the choice of who may merge). Two things differ here:
+on push and merge, and the choice of who may merge). Three things differ here:
 
 - **Find out which settings are really in force.** Compare the contract's list of gated commands with
   the settings file by script, and try each gate with a harmless form of the command. In the desktop app
@@ -233,4 +251,7 @@ the "Harness seeded from" line of `CLAUDE.md` (`git -C <kit directory> log <that
 change, judge whether it fits this repository, and propose: what to take, what to skip and why. Nothing is
 applied without the owner's yes. Declining is a valid outcome; record declined items and their reasons in
 the commit body of the change that applies the accepted ones, and do not raise them again unless the reason
-no longer holds. The "Harness seeded from" line stays as it is.
+no longer holds. The "Harness seeded from" line stays as it is; where an older kit left the stamp only
+in `HARNESS_LOG.md`, add the line to `CLAUDE.md` with that original commit. Under it, add or update one
+line, `Kit reviewed through <commit> on <YYYY-MM-DD>.`, so the next review starts from there and not from
+the seeding. Compare the two settings templates between the two commits as well as the log.
