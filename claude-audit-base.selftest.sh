@@ -158,6 +158,27 @@ printf '%s' "$out" | grep -q 'scans of the source — SKIPPED (no source directo
 printf '%s' "$out" | grep -qE '✓  (no obvious hardcoded secrets|no high-entropy strings|no obvious untrusted-filename|no stray debug|no hardcoded absolute paths)' && bad "a check that read nothing still reported a pass" || ok "no source check reports a pass having read nothing"
 mv src.away src
 
+# 8. The package scan. Fake scanners on PATH; no network.
+FB="$FX/fakebin"; mkdir -p "$FB"
+sca() { PATH="$FB:$PATH" bash scripts/audit.sh 2>&1; }
+printf 'requests==1.0\n' > requirements.txt
+printf '#!/bin/sh\necho "error: failed to create directory /x/.cache: Operation not permitted (os error 1)"\nexit 2\n' > "$FB/pip-audit"; chmod +x "$FB/pip-audit"
+out="$(sca)"
+printf '%s' "$out" | grep -q 'pip-audit (requirements.txt) — the scanner could not start' && ! printf '%s' "$out" | grep -q 'pip-audit (requirements.txt) — high/critical advisory reported' && ok "a scanner that could not start is reported as not run, not as a finding" || bad "a scanner that could not start was not reported as not run"
+printf '#!/bin/sh\necho "Found 2 known vulnerabilities in 1 package"\nexit 1\n' > "$FB/pip-audit"
+out="$(sca)"
+printf '%s' "$out" | grep -q 'pip-audit (requirements.txt) — high/critical advisory reported' && ok "a real finding is still reported as an advisory" || bad "a real finding was not reported as an advisory"
+printf '#!/bin/sh\necho "No known vulnerabilities found"\necho "localpkg 0.1 Dependency not found on PyPI and could not be audited: localpkg (0.1)"\nexit 0\n' > "$FB/pip-audit"
+out="$(sca)"
+printf '%s' "$out" | grep -q 'some packages could not be audited' && ! printf '%s' "$out" | grep -q '✓  pip-audit (requirements.txt)' && ok "an exit 0 with packages that could not be audited is not a full pass" || bad "an exit 0 with unaudited packages was reported as a pass"
+rm requirements.txt; : > uv.lock
+printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = "-o" ] && { echo "requests==1.0" > "$2"; }; shift; done\n' > "$FB/uv"; chmod +x "$FB/uv"
+printf '#!/bin/sh\ncase " $* " in *" -r "*) echo "No known vulnerabilities found"; exit 0;; esac\necho "scanned the environment"; exit 3\n' > "$FB/pip-audit"
+out="$(sca)"
+printf '%s' "$out" | grep -q '✓  pip-audit (uv.lock, exported)' && ok "a uv.lock is exported and the exported list is what gets scanned" || bad "a uv.lock was not scanned from its exported list"
+printf '%s' "$out" | grep -q 'SKIPPED (no lockfile found)' && bad "a uv.lock was reported as no lockfile" || ok "a uv.lock counts as a lockfile"
+rm uv.lock
+
 echo
 echo "audit-base selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

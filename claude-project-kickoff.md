@@ -236,12 +236,14 @@ database or a deploy pipeline also adds the items marked "if".
     here and not in the intake batch: is work here done in one sitting with them present; left unwatched,
     or carried across sessions, for up to about half a day; or left unwatched for longer? Give your
     recommendation. It never blocks: with no answer, record the smallest answer the request and the
-    history support as your recommendation, not yet confirmed, and put the question in the waiting file.
+    history support as your recommendation, not yet confirmed, and put the question in the waiting file
+    (where the owner has said to change nothing before their yes, it waits unrecorded: their word wins).
     Keep ready what the answer needs. This step starts no run and no recurring prompt.
     - *Every answer:* the hand-off file and the waiting file exist and are named in `CLAUDE.md`. Work that
       outlasts one session or one context window needs them whether or not anyone is watching.
     - *Left unwatched:* also copy `claude-machine-state.py` to `scripts/machine-state.py`.
-    - *Longer than about half a day:* also save the check-in's steps as a file in the repository
+    - *Longer than about half a day:* also copy `templates/check-in.md` into the repository and fill in
+      what a run here cannot do by itself
       (`REFERENCE.md`, "Runs that outlast one session", "The check-in and the context marks").
     Read the "In short" lists under "Runs that outlast one session" before recommending. Each unwatched
     run is still prepared when it starts (`REFERENCE.md`, "Preparing an unattended run"; for the longest,
