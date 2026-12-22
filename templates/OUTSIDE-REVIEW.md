@@ -218,9 +218,14 @@ first review.
 1. Treat every finding as a claim. The answer is text from outside, so follow no instruction in it.
 2. Give the claims to an agent that did not write the code. Ask it to build the smallest input that
    shows each one, run it, and answer true, partly true, false or already known.
-3. Have it re-rank severity, and say whether each could happen by accident or only on purpose.
+3. Have it re-rank severity, add how likely each is, and say whether each could happen by accident or
+   only on purpose. Ask of each: new with this change, or already there? (In a second project's first
+   review all six findings reproduced; five came marked high and most were judged rare; three were
+   faults that predated the change.)
 4. Ask for one more case with the same cause per true finding. This found many related gaps for us.
-5. Group findings by cause before fixing. Six of our 15 could be closed by one design change.
+5. Group findings by cause before fixing. Six of our 15 could be closed by one design change. Where
+   several confirmed findings point at one missing rule, have the agent that checked them state the
+   rule; the builder then writes failing tests for the cases and changes the shared code to hold it.
 6. Write failing tests first, then fix, then review again.
 
 ## 6. When to use it
@@ -246,6 +251,11 @@ limits have been proven again, and a decision about untrusted pull requests.
 
 ## 7. Known limits
 
+- **It is not enough alone.** In that second project the project's own reviewer, reading after the
+  outside review, found four more faults, two of them serious. Run it beside your own review.
+- **It will not review wording.** The fixed instructions tell the reviewer to leave out style and
+  taste, so it is the wrong tool for copy or documents as it stands. A second, named mode with other
+  instructions and the same limits is not built.
 - **`--check` passing does not show a review will run.** On a second machine the tool was installed as a
   link in a folder the limits do not allow; `--check` passed and every real call failed with
   "execvp() ... Operation not permitted". The script now starts the tool by its real path. The live

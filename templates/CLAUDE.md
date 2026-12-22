@@ -45,6 +45,7 @@ the table must appear word for word under `ask` or `deny` in `.claude/settings.j
 - "Fixed" is said only of what was seen working on the intended target, starting from the state it failed in. Short of that, say how far it got: merged, delivered, opened by an agent on the target.
 - Stages of done here: <this project's own stages if they differ, for example a phone build or a published page; otherwise delete>.
 - Strongest-tier areas: <one line naming where a mistake is hard to undo here, for example saved data formats, sign-in, money>.
+- Known traps: <the faults reviews keep finding here, one line each; a builder tests for them before handing back and a reviewer checks them first. Delete until there is one.>
 - Review: a change in a strongest-tier area, a first build of something new, privacy, deleting data or low-level platform code gets a separate review; a small fix goes build, self-check, automated check.
 
 ## Checks in an emergency
@@ -58,7 +59,7 @@ The owner's lists, made before any emergency. `scripts/audit.sh` warns while a s
 ## Evidence levels (every report: what changed, what it ran on, one level, what it does not cover)
 - MEASURED: observed on the real thing (the device, production data, the published page).
 - REPRODUCED: the failure and its disappearance were both shown, on a stand-in.
-- INFERRED: reasoned from reading; nothing was run.
+- INFERRED: reasoned from reading; nothing was run. A figure computed from assumptions is inferred: name them.
 - UNVERIFIED: could not be established; say what is missing. A check that could not run is unverified, never
   passed. A failure followed by a pass on rerun, with nothing changed, has not passed.
 
