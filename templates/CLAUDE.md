@@ -38,6 +38,20 @@ the table must appear word for word under `ask` or `deny` in `.claude/settings.j
 - Check any external API against the installed version, not memory; pin versions.
 - Before a change to state outside git (a database, a deploy, hosted configuration), snapshot a way back.
 
+## How work is run here
+<The owner's decision | Agent's recommendation, not yet confirmed by the owner>, <YYYY-MM-DD>: work here is
+<done in one sitting with the owner present | left unwatched, or carried across sessions, for up to about half a day | left unwatched for longer than about half a day>.
+- Kept ready for it: <the hand-off and waiting files under "Where knowledge lives" (every project). For work left unwatched, also `scripts/machine-state.py`. For longer than half a day, also the check-in's steps at `<path>`.>
+- Each unwatched run is still prepared when it starts, with the owner present: kit `REFERENCE.md`,
+  "Preparing an unattended run"; for longer than half a day, "The first hour" under "Runs that outlast one session".
+- When the owner asks for a longer or less watched run than this line says, do it: first put in place what
+  that kind of run needs (the two headings above), then correct this section.
+- Not used here yet, and what would bring each in. When one is met, tell the owner; do not set it up unasked.
+  - Several builders at once: the first real loop works and the pieces are independent.
+  - A merge queue: several branches finishing an hour, and one full test run taking too long to run for each.
+  - A helper kept running for one duty: one kind of judgement call arriving in a steady stream.
+  - <anything else left out, and its trigger>
+
 ## Done means
 - <the check that decides done: the command and the result it must give>
 - `bash scripts/audit.sh` ends with a `RESULT:` line and exit code 0 <delete until the audit exists>.

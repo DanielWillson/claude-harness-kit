@@ -232,6 +232,22 @@ database or a deploy pipeline also adds the items marked "if".
    too. Before there are users, real size is a written assumption. `REFERENCE.md`, "Build habits".
 9. **If people read the product's words:** name the reader in one sentence in `CLAUDE.md`; an error message
    names only a cause that has been shown. `REFERENCE.md`, "Product wording".
+10. **How work is run here.** Always, however small the project. One more question for the owner, asked
+    here and not in the intake batch: is work here done in one sitting with them present; left unwatched,
+    or carried across sessions, for up to about half a day; or left unwatched for longer? Give your
+    recommendation. It never blocks: with no answer, record the smallest answer the request and the
+    history support as your recommendation, not yet confirmed, and put the question in the waiting file.
+    Keep ready what the answer needs. This step starts no run and no recurring prompt.
+    - *Every answer:* the hand-off file and the waiting file exist and are named in `CLAUDE.md`. Work that
+      outlasts one session or one context window needs them whether or not anyone is watching.
+    - *Left unwatched:* also copy `claude-machine-state.py` to `scripts/machine-state.py`.
+    - *Longer than about half a day:* also save the check-in's steps as a file in the repository
+      (`REFERENCE.md`, "Runs that outlast one session", "The check-in and the context marks").
+    Read the "In short" lists under "Runs that outlast one session" before recommending. Each unwatched
+    run is still prepared when it starts (`REFERENCE.md`, "Preparing an unattended run"; for the longest,
+    "The first hour"): that is per run and is not done now. Record the answer in `CLAUDE.md`, "How work is
+    run here". Several builders at once, a merge queue and a standing helper are not set up before their
+    triggers are met (`REFERENCE.md`, "What not to adopt early"): the section names each trigger.
 
 When a bug is fixed: fix the cause and test the outcome a user would see. Add a check only where it would
 catch the mistake coming back, and record beside the check why it exists. When the failure was caused by a
@@ -276,5 +292,6 @@ Setup ends here. A running session does not come back to this guide. What it mus
 project's own `CLAUDE.md` and `WORKING-WITH-THE-OWNER.md`, which every session loads; the table in
 `CLAUDE.md`, "When to open the kit's reference", names the `REFERENCE.md` heading for each later moment
 (a run nobody will watch, a long run, helpers, machine limits, a version handed to the owner). Three kit
-tools are copied in when those moments come, as those headings say: `claude-machine-state.py`,
+tools are copied in when those moments come, as those headings say (Step 5, item 10 may already have
+copied the first): `claude-machine-state.py`,
 `claude-worktree-cleanup.py` and `templates/review-page/review.py`.
