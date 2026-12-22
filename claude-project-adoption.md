@@ -22,6 +22,17 @@ proposal in step 3.
   `.claude/settings.json`, and what does it allow? Who else commits? What are the real sensitive paths?
   Is each git hook switched on in this clone (`git config core.hooksPath`), not merely present as a file?
   Which connected tools in this session can change other systems, and does anything limit them?
+- **An earlier kit:** if kit files are already here, find the commit they came from (the "Harness seeded
+  from" line in `CLAUDE.md`, else `HARNESS_LOG.md`) and list what an earlier review declined. Older copies
+  carry faults since fixed. Two to look for: a wiki engine whose `reconcile` moves its marker every time
+  it runs (do not run it in this read-only step), and a hook that commits automatically (the kit ships
+  none now). Does anything here commit by itself?
+- **Do the existing checks run where agents run them?** Run the audit, the tests and the lint from
+  inside an agent session and read the cause of each failure. A check that cannot start under the
+  sandbox (a cache folder it may not write) has not been checking anything. Compare this computer's
+  machine-level `sandbox.filesystem.allowWrite` with `templates/managed-settings.template.json`.
+- **Recovery:** read the runbook's stop, revoke and restore steps against what is deployed today. Which
+  data could not be recreated, and is there a backup of it?
 - **Evidence:** what does `git log` show breaks repeatedly? Where do the tests exercise real behaviour?
   What conventions does the code follow in practice? Which documents contradict the code or each other?
 
@@ -38,7 +49,8 @@ the owner alone knows, each with your recommended default where one exists:
   code. Ask; do not guess. A wrong line in `CLAUDE.md` is followed with confidence.
 - How work will be run here: in one sitting with the owner present, left unwatched or carried across
   sessions for up to about half a day, or left unwatched for longer. Say what the history suggests (how
-  long sessions have run, whether anything ran unwatched, what was lost when one stopped).
+  long sessions have run, whether anything ran unwatched, what was lost when one stopped), and ask all the same:
+  history is a weak guide to what the owner wants next.
 - The kickoff's intake questions 2 and 5 (the intended target; what ships or acts outside git), if the
   repository does not answer them.
 
@@ -58,12 +70,17 @@ not in the page. A decision the owner cannot answer from its own paragraph is no
   recommendation and what each answer keeps ready, unless the owner has already recorded it. It is never
   left for later and never dropped because the repository is small: the owner may choose the smallest
   answer, but the owner chooses. Read the "In short" lists under `REFERENCE.md`, "Runs that outlast one
-  session", before writing it.
+  session", before writing it. Nothing is edited before the yes, so here an unanswered question stays
+  in the proposal: the kickoff's "record your recommendation" applies only once edits are approved.
+- A decision the owner puts off ("leave it for now") is recorded as declined, with the date, and is not
+  raised again unless something changes.
 - A correction to an out-of-date sentence shows the old and new wording. A sentence that looks stale may
   still be a rule for the case it was written for; where a sentence and its enforcement disagree,
   consider fixing the enforcement.
 - Files the agent is blocked from editing (settings, hooks) are prepared as a proposed file the owner
-  puts in place, so the work ends as a pull request plus that step. Say so in the proposal.
+  puts in place, so the work ends as a pull request plus that step. Where the settings file is tracked
+  and protected, the agent may also be unable to switch branches or merge across the change: the commit
+  and the final merge are then the owner's too. Say so in the proposal.
 - If no reviewer from a different model family is available, say in the pull request that every fresh
   read was by the same family. Render it with
 `python3 templates/review-page/review.py PROPOSAL.md -o proposal.review.html` if it holds decisions for
@@ -124,6 +141,9 @@ on push and merge, and the choice of who may merge). Two things differ here:
   that asked and was approved looks the same to the agent as one that never asked. Check too that a
   gated command with no settings entry fails the repository's audit and does not merely warn, and,
   where the project has its own command-line tool, that the audit asks the tool which commands exist.
+  A probe that the session's own safeguards refuse is not retried in another form (in one adoption,
+  auto mode refused a second spelling of a gated command as an attempt to get round oversight): record
+  that gate as unverified and give the owner the exact probe to run.
 
 - **A secret already tracked in git is an incident, handled before anything else.** If it may still be
   usable, tell the owner at once to revoke or rotate it (their step, and the first one). Add the file to
@@ -137,6 +157,9 @@ on push and merge, and the choice of who may merge). Two things differ here:
 
 - Copy `claude-audit-base.sh` to `scripts/audit.sh` and point its TOOLING section at the commands the
   team already runs. Its first job is to make the existing checks runnable with one command.
+- Before trusting that an existing check passes, show it failing on a planted fault. In one adoption a
+  package scan had said "none" for months while scanning the wrong thing, and a first repair would have
+  turned a false alarm into a false all-clear.
 - If there is a calculation or aggregation layer whose outputs must reconcile, capture its current
   outputs as a committed test before any refactor.
 - If there is no test the team trusts, build one end-to-end test through the core path first, on the
@@ -190,6 +213,8 @@ The rest arrives when a real event calls for it, not as one large change:
   here", which holds the owner's answer (or your recommendation, marked as not yet confirmed).
 - The wiki has at least three real incident or decision pages, or has been put off on purpose.
 - The next bug is fixed at its cause with the user-visible outcome tested.
+- A fresh session that did none of the work has tried to break the finished branch before it merges. In
+  one adoption that second look found ten faults, four of them worth stopping the merge for.
 
 Show this with the audit's `RESULT:` line and the results of the blocking attempts, not by reading this
 list back.

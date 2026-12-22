@@ -763,7 +763,8 @@ section "DEPENDENCY VULNERABILITIES (known CVEs — REFERENCE.md, 'Checks, audit
 # ever reading as a false green.
 # ═══════════════════════════════════════════════════════════════════════════
 # SKIPPED ≠ PASS lives in this classifier. `command -v` gates 'scanner not installed'; exit 0
-# is the ONLY pass; a NON-ZERO exit is split two ways — a network / advisory-DB failure is a
+# is the ONLY pass (and not a full one where the tool says a package could not be audited); a
+# scanner that could not START is a WARN worded as "not run"; any other NON-ZERO exit is split two ways — a network / advisory-DB failure is a
 # loud SKIP (the scan could not run), anything else is the tool's own severity gate firing →
 # WARN. The split is deliberately ASYMMETRIC: unknown-nonzero defaults to WARN, never SKIP,
 # so a real finding can never hide behind a false "offline". The network regex stays TIGHT to
@@ -775,14 +776,28 @@ section "DEPENDENCY VULNERABILITIES (known CVEs — REFERENCE.md, 'Checks, audit
 sca_scan() {  # sca_scan "<label>" "<scanner-binary>" "<command>"
     local label="$1" bin="$2" cmd="$3"
     local net_re='ENOTFOUND|EAI_AGAIN|ETIMEDOUT|ECONNREFUSED|ECONNRESET|ENETUNREACH|getaddrinfo|no such host|name or service not known|temporary failure in name resolution|could not resolve host|network request .*fail|max retries exceeded|failed to establish a new connection|connection (refused|timed out|reset)|dial tcp|unable to (connect|reach)|audit endpoint returned an error|endpoint returned an error|bad gateway|gateway time-?out|service unavailable|internal server error|too many requests|(error|unable|failed|could ?n.?t).{0,24}(fetch|updat|download|clon|refresh|reach).{0,24}(advisor|database|registr|index|git repo)'
+    # A scanner that could not START (a sandbox refusing its cache folder, a full disk) also exits
+    # non-zero. That is neither a finding nor a pass. It stays a WARN, so nothing hides behind it,
+    # but it says what happened. Why: in one project a refusal to write the cache was reported as
+    # "vulnerable packages found" (December 2026).
+    local start_re='operation not permitted|permission denied|read-only file system|no space left on device|failed to (create|open|write|initiali[sz]e)|(could not|cannot|unable to) create'
     if ! command -v "$bin" >/dev/null 2>&1; then
         echo "  ·  $label — SKIPPED (scanner '$bin' not installed): a stated gap, not a pass; install it + re-run"
         return
     fi
     if eval "$cmd" >"$TMP/audit_sca.txt" 2>&1; then
-        pass "$label — no high/critical advisories"
+        # pip-audit exits 0 for a package the index does not know: scanned nothing for it, said so quietly.
+        if grep -qiE 'could not be audited|dependency not found on pypi' "$TMP/audit_sca.txt"; then
+            warn "$label — exited 0, but some packages could not be audited (listed below): not a full pass"
+            grep -iE 'could not be audited|dependency not found on pypi' "$TMP/audit_sca.txt" | sed 's/^/       /' | head -15
+        else
+            pass "$label — no high/critical advisories"
+        fi
     elif grep -qiE "$net_re" "$TMP/audit_sca.txt"; then
         echo "  ·  $label — SKIPPED (offline / advisory DB unreachable): a stated gap, not a pass"
+    elif grep -qiE "$start_re" "$TMP/audit_sca.txt"; then
+        warn "$label — the scanner could not start (output below): NOT RUN, which is neither a finding nor a pass; fix what stopped it and re-run"
+        sed 's/^/       /' "$TMP/audit_sca.txt" | tail -8
     else
         warn "$label — high/critical advisory reported; patch or upgrade the dep (a Hardened-tier project may promote this to FAIL)"
         sed 's/^/       /' "$TMP/audit_sca.txt" | tail -15
@@ -819,6 +834,15 @@ else
             #   poetry export -f requirements.txt | pip-audit -r /dev/stdin   (or `pipenv requirements`).
             sca_scan "pip-audit (project env — NOT the lockfile; see note)" pip-audit '(cd "$ROOT" && pip-audit)'
         fi
+    fi
+    if [ -f "$ROOT/uv.lock" ]; then sca_ran=1
+        # Scan the LOCKFILE, exported to a requirements list. A bare `uvx pip-audit` scans the
+        # environment built for pip-audit itself and reports "none" whatever the project pins (seen
+        # in one project, December 2026: "none" while 7 of 43 locked packages had advisories).
+        # Flags as that project ran them; `uv export` flags checked against uv's help here, the
+        # pip-audit ones not run by the kit. Tune to your versions.
+        if command -v pip-audit >/dev/null 2>&1; then PIP_AUDIT_CMD="pip-audit"; else PIP_AUDIT_CMD="uvx pip-audit"; fi
+        sca_scan "pip-audit (uv.lock, exported)" uv '(cd "$ROOT" && uv export --frozen --no-hashes --no-emit-project -o "$TMP/uv-req.txt" >/dev/null && $PIP_AUDIT_CMD -r "$TMP/uv-req.txt" --no-deps --disable-pip)'
     fi
     if [ -f "$ROOT/Cargo.lock" ]; then sca_ran=1
         # cargo-audit installs the `cargo-audit` binary (run as `cargo audit`); RustSec advisories are the gate.
