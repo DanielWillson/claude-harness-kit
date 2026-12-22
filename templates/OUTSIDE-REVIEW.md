@@ -210,6 +210,17 @@ One paragraph: what the code is for, and what a failure would cost.
 
 The "known and accepted" list matters most. It stops the review being spent on things already decided.
 
+**To review wording** (a page, a message in the product, a document) add `--wording`. The ordinary
+review tells the reviewer to leave out style, so it says nothing useful about words. `--wording` keeps
+every limit and swaps only the fixed instructions: the reviewer reads as the person named in the
+requirements page and reports what is wrong, ambiguous, unexplained or missing, with a suggested
+wording for each. It needs a requirements page saying who the reader is and what they must be able to do, and
+refuses without one.
+The instructions are fixed in the script; they cannot be passed in. (Added December 2026 after a
+second project needed it. First tried on this kit's own text: nine findings in under a minute, seven
+of them right on checking. A file that contains a reviewer prompt gets reported as an instruction in
+the data; that is the rule working.)
+
 **To review existing code** that is not a recent change, make a separate clone, build a base commit
 without those files and a second commit that adds them, and review the difference. We did this for our
 first review.
@@ -253,9 +264,6 @@ limits have been proven again, and a decision about untrusted pull requests.
 
 - **It is not enough alone.** In that second project the project's own reviewer, reading after the
   outside review, found four more faults, two of them serious. Run it beside your own review.
-- **It will not review wording.** The fixed instructions tell the reviewer to leave out style and
-  taste, so it is the wrong tool for copy or documents as it stands. A second, named mode with other
-  instructions and the same limits is not built.
 - **`--check` passing does not show a review will run.** On a second machine the tool was installed as a
   link in a folder the limits do not allow; `--check` passed and every real call failed with
   "execvp() ... Operation not permitted". The script now starts the tool by its real path. The live
