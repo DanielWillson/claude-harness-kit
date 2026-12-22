@@ -36,6 +36,9 @@ the owner alone knows, each with your recommended default where one exists:
 - How much process the people here will keep up. A gate people switch off is worse than none.
 - Anything you inferred or could not settle, such as a convention or a document that contradicts the
   code. Ask; do not guess. A wrong line in `CLAUDE.md` is followed with confidence.
+- How work will be run here: in one sitting with the owner present, left unwatched or carried across
+  sessions for up to about half a day, or left unwatched for longer. Say what the history suggests (how
+  long sessions have run, whether anything ran unwatched, what was lost when one stopped).
 - The kickoff's intake questions 2 and 5 (the intended target; what ships or acts outside git), if the
   repository does not answer them.
 
@@ -51,6 +54,11 @@ not in the page. A decision the owner cannot answer from its own paragraph is no
 - Working papers (the inventory, the questions, the proposal) go in one new untracked folder, named to
   the owner first. That is the only write before the yes.
 - A decision the owner has recorded is listed, not proposed again, even where the kit is stricter.
+- The proposal always carries the decision "How work is run here" (kickoff, Step 5, item 10), with your
+  recommendation and what each answer keeps ready, unless the owner has already recorded it. It is never
+  left for later and never dropped because the repository is small: the owner may choose the smallest
+  answer, but the owner chooses. Read the "In short" lists under `REFERENCE.md`, "Runs that outlast one
+  session", before writing it.
 - A correction to an out-of-date sentence shows the old and new wording. A sentence that looks stale may
   still be a rule for the case it was written for; where a sentence and its enforcement disagree,
   consider fixing the enforcement.
@@ -142,6 +150,8 @@ on push and merge, and the choice of who may merge). Two things differ here:
 - Every line is checked against the code when it is written. If you cannot point at the file that makes
   it true, it does not go in. Delete what the code contradicts.
 - Keep the template's "Where knowledge lives" section as it is.
+- Add the template's "How work is run here" section with the owner's answer, and keep ready what that
+  answer needs (kickoff, Step 5, item 10). This is where it is set up; it starts no run.
 - If the repository has no rules for how agents work with the owner, propose
   `templates/WORKING-WITH-THE-OWNER.md` and its one `@` line in `CLAUDE.md` (kickoff, Step 5). Where it
   has such rules, they stay.
@@ -167,14 +177,17 @@ The rest arrives when a real event calls for it, not as one large change:
 - Work is handed over with the brief and reported with evidence levels (`REFERENCE.md`, "The brief" and
   "Evidence levels and reports"). Copy
   `templates/BRIEF.md` unchanged to the repository root the first time, so later sessions can read it.
-- Parallel, unattended and long-running work come last. The table in `templates/CLAUDE.md`, "When to open the kit's
-  reference", names the `REFERENCE.md` heading for each; they apply unchanged.
+- How work is run was decided in the proposal and set up in step 6. Several builders at once, a merge
+  queue and standing helpers wait for their triggers, named in `CLAUDE.md`, "How work is run here". The
+  table in `templates/CLAUDE.md`, "When to open the kit's reference", names the `REFERENCE.md` heading
+  for each.
 
 ## Done enough
 
 - The committed settings are proven to block: an attempt to read a throwaway `.env` is refused.
 - `bash scripts/audit.sh` runs the team's real checks and fails on a tracked secret.
-- `CLAUDE.md` holds only lines backed by the code, plus "Where knowledge lives".
+- `CLAUDE.md` holds only lines backed by the code, plus "Where knowledge lives" and "How work is run
+  here", which holds the owner's answer (or your recommendation, marked as not yet confirmed).
 - The wiki has at least three real incident or decision pages, or has been put off on purpose.
 - The next bug is fixed at its cause with the user-visible outcome tested.
 
