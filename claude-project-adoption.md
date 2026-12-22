@@ -26,13 +26,17 @@ proposal in step 3.
   are here, find the commit they came from (the "Harness seeded from" line in `CLAUDE.md`, else
   `HARNESS_LOG.md`, which older kits seeded), list what an earlier review declined, and work from "When
   the kit has moved on" at the end of this guide, using steps 1 to 3 for the evaluation and proposal.
-  Older copies carry faults since fixed. Three to look for: a wiki engine whose `reconcile` moves its
+  Older copies carry faults since fixed. Look for: a wiki engine whose `reconcile` moves its
   marker every time it runs (do not run it in this read-only step); an audit that looks for a rule's
   text anywhere in the settings file, so a rule moved from `deny` to `allow` still passes; and a hook
   that commits automatically (the kit ships none now). Removing that hook is the owner's decision, and
   it also touches the audit checks that assert it, its status message in settings, comments in the
-  commit hook and any page that documents it. Files an older kit seeded and no longer does
-  (`HARNESS_LOG.md`, `HARNESS_MANIFEST.md`, the eval runner) stay if the project uses them.
+  commit hook and any page that documents it. A fourth is a log that every
+  change adds a line to (`wiki/log.md`, `HARNESS_LOG.md`): two branches that both add a line conflict
+  when they merge. Propose freezing each as an archive and reading history from git from then on
+  (`python3 wiki/wiki.py log` in the current wiki engine; `git log` on the harness files), and remove
+  any check or rule that requires the line. Other files an older kit seeded and no longer does
+  (`HARNESS_MANIFEST.md`, the eval runner) stay if the project uses them.
 - **Do the existing checks run where agents run them?** Run the audit, the tests and the lint from
   inside an agent session and read the cause of each failure. A check that cannot start under the
   sandbox (a cache folder it may not write) has not been checking anything. Compare this computer's
