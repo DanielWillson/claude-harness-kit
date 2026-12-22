@@ -243,7 +243,7 @@ first review.
 4. Ask for one more case with the same cause per true finding. This found many related gaps for us.
 5. Group findings by cause before fixing. Six of our 15 could be closed by one design change. Where
    several confirmed findings point at one missing rule, have the agent that checked them state the
-   rule; the builder then writes failing tests for the cases and changes the shared code to hold it.
+   rule. Nothing is built yet.
 6. Decide what to do with each confirmed finding. The decision is yours, not the reviewer's: a finding
    is a claim to weigh. Pick one and write it down beside the finding:
    - **Fix it now** if it could lose or change someone's data, show something private, say something
@@ -251,7 +251,8 @@ first review.
    - **Fix it by removing something.** The first choice when several findings share a cause.
    - **Leave it,** and write down why (rare, undoable, or the fix is bigger than the harm).
    Read the answer's "Simpler" list the same way: take what removes more than it costs.
-7. For what you fix: write failing tests first, then fix, then review again.
+7. For what you fix: write failing tests first, then fix (for a shared rule, in the shared code), then
+   review again.
 
 ## 6. When to use it
 

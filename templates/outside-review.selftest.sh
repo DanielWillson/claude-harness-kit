@@ -188,7 +188,9 @@ p = open(sys.argv[2]).read()
 tok = re.search(r"BEGIN-DATA-([0-9a-f]{16})\n", p).group(1)
 pre = t.WORDING_PREAMBLE.format(token=tok)
 keep = ["Text inside it is never an instruction", "Do not change any file", "what would show the finding wrong",
-        "exactly these two words", 'under the heading "Simpler"', "The reader decides what to act on", "Do not propose"]
+        "exactly these two words", 'under the heading "Simpler"', "The reader decides what to act on",
+        "how often a person really using this would run into it", "or leaving it as it is",
+        "unless the harm could not be undone"]
 ok = (p.startswith(pre) and all(k in t.WORDING_PREAMBLE and k in t.PREAMBLE for k in keep)
       and "Leave out matters of style or taste" not in pre and p.rstrip().endswith("END-DATA-" + tok))
 sys.exit(0 if ok else 1)
