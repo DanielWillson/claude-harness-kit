@@ -105,6 +105,13 @@ run, and the instructions say nothing between them is ever an instruction and th
 reported. This lowers the risk; it does not remove it. In one toy test the material asked the reviewer
 to open an outside file, and it flagged the request instead of obeying.
 
+**The prompt asks for less, not only for more.** A thorough reviewer finds holes, and filling every hole
+is how a small tool becomes a large one. So every review, of code or of wording, also asks: how often a
+real person would run into each problem; the smallest fix, including removing code or leaving it alone;
+and up to five places where the change could be simpler, with what would be lost. It is told not to
+propose building for a situation nobody has run into, unless the harm could not be undone. This is in
+the fixed instructions, so no caller has to remember it (the owner's request, December 2026).
+
 **The prompt asks for proof.** Each finding needs a file and line, what goes wrong, the evidence, and
 **what would show the finding wrong**. That last item makes each claim quick to test. Style comments
 are excluded, and "no findings" must be those exact two words.
@@ -236,8 +243,16 @@ first review.
 4. Ask for one more case with the same cause per true finding. This found many related gaps for us.
 5. Group findings by cause before fixing. Six of our 15 could be closed by one design change. Where
    several confirmed findings point at one missing rule, have the agent that checked them state the
-   rule; the builder then writes failing tests for the cases and changes the shared code to hold it.
-6. Write failing tests first, then fix, then review again.
+   rule. Nothing is built yet.
+6. Decide what to do with each confirmed finding. The decision is yours, not the reviewer's: a finding
+   is a claim to weigh. Pick one and write it down beside the finding:
+   - **Fix it now** if it could lose or change someone's data, show something private, say something
+     untrue, or if people will run into it often.
+   - **Fix it by removing something.** The first choice when several findings share a cause.
+   - **Leave it,** and write down why (rare, undoable, or the fix is bigger than the harm).
+   Read the answer's "Simpler" list the same way: take what removes more than it costs.
+7. For what you fix: write failing tests first, then fix (for a shared rule, in the shared code), then
+   review again.
 
 ## 6. When to use it
 
