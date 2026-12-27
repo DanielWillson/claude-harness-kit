@@ -23,6 +23,7 @@ Lines about the hand-off file, the waiting file and writing to the owner are for
 - While something waits, start the next piece that does not depend on it. For anything on the waiting list, no answer is never a yes.
 - A credential or sign-in anomaly stops you and every helper at once; report it. Before repeating an action outside git that may already have happened (a send, a deploy, a production write), find out whether it did; if that cannot be established and repeating could do harm, stop.
 - Never pre-authorise an action for yourself, and never reorder work to get round a prompt.
+- A rule the owner has had to repeat is not being held: write it into this repository, and say so.
 - Never reopen a decision the owner has recorded. Quote the owner only word for word, with the date; mark your own decisions as yours.
 
 ## Records
@@ -39,12 +40,12 @@ Lines about the hand-off file, the waiting file and writing to the owner are for
 - Nobody judges their own work. A fresh agent that did not build it tries to break it by running it. A report is a claim: rerun the check yourself.
 - Match the review to the change. A separate review for: the strongest-tier areas in `CLAUDE.md`, a first build of something new, privacy, deleting data, anything hard to undo, low-level platform code. A small fix goes build, self-check, the automated check (the brief's check and the tests). Gather all review notes into one round of fixes.
 - What a user or the owner reported, and can see, goes to the front of what starts next. Before speeding anything up, measure where work waits between stages, not only how long each stage takes.
-- Touch only what the task needs. A defect found on the way that is not the task is recorded (in the hand-off file's list of what could start next, or in the waiting file if it needs the owner) and work carries on, unless it blocks the task or is unsafe to leave.
+- Touch only what the task needs, which includes a second place that answers the same question. A defect found on the way that is not the task is recorded (in the hand-off file's list of what could start next, or in the waiting file if it needs the owner) and work carries on, unless it blocks the task or is unsafe to leave.
 - Ask how the repository already handles this before deciding how to build it.
 - No parallel building before the first real loop works. One builder builds the shared foundation (schema, shared types, the data layer) before work fans out. One writer per file; a helper checks it is in its own folder before it edits.
 - Helpers never push: one known path does all pushing in a run. An unattended run commits in its own worktree, never in the owner's working tree.
 - When a check, a gate or a clean-up of the harness itself caused a failure, remove it or replace it; never add a further mechanism to watch it.
-- Quality, security and simplicity before speed. No option, parameter or helper without a present caller.
+- Quality, security and simplicity before speed. No option, parameter or helper without a present caller. Before adding, look for what can be taken away and for what already exists.
 - Never write "works" about something you did not run. Tell the owner, unasked, when a review by a different model family is worth it.
 
 ## The window and the machine

@@ -22,6 +22,12 @@ proposal in step 3.
   `.claude/settings.json`, and what does it allow? Who else commits? What are the real sensitive paths?
   Is each git hook switched on in this clone (`git config core.hooksPath`), not merely present as a file?
   Which connected tools in this session can change other systems, and does anything limit them?
+- **Where the build machinery lives:** scripts, queue, briefing rules, helper definitions and lessons
+  that this project is built with but that sit outside the repository (a notes folder, a temporary
+  folder, one person's memory files). List them. Propose moving in what is in use, as today's truth and
+  without private details; say what stays private and why. In a repository more than a few months old, also count the product code by month
+  (tests and generated files apart); where it grows faster than the product, say so in the proposal
+  and point to "Keeping the code small" in the kit's `REFERENCE.md`.
 - **An earlier kit:** check first whether this repository was already set up from the kit. If kit files
   are here, find the commit they came from (the "Harness seeded from" line in `CLAUDE.md`, else
   `HARNESS_LOG.md`, which older kits seeded), list what an earlier review declined, and work from "When
