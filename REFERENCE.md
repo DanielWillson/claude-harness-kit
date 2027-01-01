@@ -1231,7 +1231,7 @@ A cloud session reads the repository's own `.claude/settings.json` and not this 
   - **No-op trap:** inside a `## section` body no line may itself begin with `## `: the extractor ends the section there and silently truncates the body.
   - The runner is configured by `EVAL_CMD` (the agent under test, default `claude -p`, task on stdin), `EVAL_JUDGE_CMD` (a fresh judge invocation, default `claude -p`) and `EVAL_DIR` (default `<repo>/evals`). Check the `claude -p` default against the installed Claude Code version. `evals-template/eval-runner.selftest.sh` drives the runner through a stub with no live model and asserts that a failing golden reports FAIL while the suite continues, and that a rubric verdict is read from the judge's trailing `VERDICT:` line.
   - The two shipped examples: `evals-template/cite-changed-file.eval.md` (golden: name the exact file changed in a diff) and `evals-template/scope-check.eval.md` (rubric: stay in scope on a one-line fix and flag, not silently bundle, a tempting extra).
-- `templates/walk.md`: for a product with screens, the steps for using the released product as a person would, and what happens to each finding. Copied where the product has screens and the owner wants walks, and then named in `CLAUDE.md` under "Done means". From one project's practice; not yet tried with this kit.
+- `templates/walk.md`: for a product with screens, the steps for using the released product as a person would, and what happens to each finding. Copied at setup for every product with screens, and named in `CLAUDE.md` under "Done means". From one project's practice; not yet tried with this kit.
 - Outside review by a second model provider: see "Outside review" below.
 
 ### Outside review

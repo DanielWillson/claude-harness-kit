@@ -28,7 +28,9 @@ real faults. Not yet tried with this kit.)
 3. **Once.** Is any fact or control there twice? Do two parts of the page disagree, or tell half?
 4. **The first week.** Would somebody new know what each word, sign and button does?
 5. **Everywhere.** Does a change made here show in every other place that shows the same thing?
-6. <This product's own questions, added when a walk or the owner finds a kind of fault twice.>
+6. **Space and evenness.** Is space empty for no reason: a column that ends early, a box around one
+   line? Do widths, edges and gaps agree within the page and with the pages beside it?
+7. <This product's own questions, added when a walk or the owner finds a kind of fault twice.>
 
 ## What happens to a finding
 

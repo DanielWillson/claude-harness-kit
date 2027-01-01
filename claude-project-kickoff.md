@@ -242,6 +242,9 @@ database or a deploy pipeline also adds the items marked "if".
     - *Every answer:* the hand-off file and the waiting file exist and are named in `CLAUDE.md`. Work that
       outlasts one session or one context window needs them whether or not anyone is watching.
     - *Left unwatched:* also copy `claude-machine-state.py` to `scripts/machine-state.py`.
+    - *A product with screens, whatever the answer:* copy `templates/walk.md` into the repository, fill
+      in the kinds of person and the account the owner names for walking, and name the page in
+      `CLAUDE.md` under "Done means".
     - *Longer than about half a day:* also copy `templates/check-in.md` into the repository and fill in
       what a run here cannot do by itself
       (`REFERENCE.md`, "Runs that outlast one session", "The check-in and the context marks").

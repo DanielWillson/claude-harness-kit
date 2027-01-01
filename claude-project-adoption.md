@@ -202,7 +202,8 @@ on push and merge, and the choice of who may merge). Three things differ here:
   it true, it does not go in. Delete what the code contradicts.
 - Keep the template's "Where knowledge lives" section as it is.
 - Add the template's "How work is run here" section with the owner's answer, and keep ready what that
-  answer needs (kickoff, Step 5, item 10). This is where it is set up; it starts no run.
+  answer needs, and the walk page where the product has screens (kickoff, Step 5, item 10). This is
+  where it is set up; it starts no run.
 - If the repository has no rules for how agents work with the owner, propose
   `templates/WORKING-WITH-THE-OWNER.md` and its one `@` line in `CLAUDE.md` (kickoff, Step 5). Where it
   has such rules, they stay.
