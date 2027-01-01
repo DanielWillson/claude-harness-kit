@@ -68,7 +68,7 @@ The check must fail now, for the reason in the complaint. Run it and show the ou
   exists" can be checked. Without it a second one tends to get built.
 - These rules:
 
-> 1. Fix the cause, not the symptom. Do not special-case the check or hide the failure. A change that
+> 1. Fix the cause, not the symptom. A cause named in this brief is a guess until you have shown it. Do not special-case the check or hide the failure. A change that
 >    hides the symptom and leaves the cause is labelled "workaround" in the report.
 > 2. Prefer removing or correcting what made the bad behaviour possible over adding a layer around it.
 >    Keep the change as small as a correct fix allows. Try the choices in this order: take away what

@@ -27,7 +27,7 @@ Lines about the hand-off file, the waiting file and writing to the owner are for
 - Never reopen a decision the owner has recorded. Quote the owner only word for word, with the date; mark your own decisions as yours.
 
 ## Records
-- Update the wiki, README and user-facing copy in the same commit that makes them untrue; the separate wiki pass only catches what that missed. When the owner explains or decides something, write it down that session.
+- Update the wiki, README and user-facing copy in the same commit that makes them untrue; the separate wiki pass only catches what that missed. When the owner explains or decides something, write it down that session, in their own words with the date; search what they have said before removing a behaviour.
 - The main session keeps the plan, what is in flight, and anything the owner was told would happen later, in the hand-off file (the path is in `CLAUDE.md`), committed in small commits. Read it before asking the owner and after every compaction.
 - A job that will outlive the session (a long data job, a deploy in progress) has a line in the hand-off file every time it is refreshed: how to check it, and what follows when it finishes. The line stays until someone closes it.
 - Dates come from the clock (`date`), never from memory or the conversation.

@@ -58,6 +58,7 @@ the table must appear word for word under `ask` or `deny` in `.claude/settings.j
 - Every document the change made untrue (wiki page, README, spec, user-facing copy, this file) is corrected in the same commit.
 - "Fixed" is said only of what was seen working on the intended target, starting from the state it failed in. Short of that, say how far it got: merged, delivered, opened by an agent on the target.
 - Stages of done here: <this project's own stages if they differ, for example a phone build or a published page; otherwise delete>.
+- After a release: a walk of the screens it changed, by `<path to the copy of the kit's templates/walk.md>` <delete where the product has no screens>.
 - Strongest-tier areas: <one line naming where a mistake is hard to undo here, for example saved data formats, sign-in, money>.
 - Known traps: <the faults reviews keep finding here, one line each; a builder tests for them before handing back and a reviewer checks them first. Delete until there is one.>
 - Review: a change in a strongest-tier area, a first build of something new, privacy, deleting data or low-level platform code gets a separate review; a small fix goes build, self-check, automated check.
