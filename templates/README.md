@@ -74,6 +74,8 @@ to the agent (`Edit` and `Write` denies and `sandbox.filesystem.denyWrite`; the 
 | File | Goes to | Notes |
 |---|---|---|
 | `BRIEF.md` | `<repo>/BRIEF.md`, copied unchanged at setup | The brief: a check written first by a different session from the builder, frozen during the run. Copied so later sessions can read it. See "Checks, audit and CI". |
+| `check-in.md` | `<repo>`, only for runs left unwatched for longer than about half a day | The steps of the hourly check-in. See "The check-in and the context marks". |
+| `walk.md` | `<repo>`, at setup, for every product with screens | Using the released product as a person would, and what happens to each finding. From one project's practice; not yet tried with this kit. See "Optional parts that exist". |
 | `CLAUDE.md` | `<repo>/CLAUDE.md` | The starter contract file for a project. See "Wiki and knowledge". |
 | `WORKING-WITH-THE-OWNER.md` | `<repo>/WORKING-WITH-THE-OWNER.md` | How agents write to the owner, keep going, keep records and check work. The project's `CLAUDE.md` pulls it in with one line, `@WORKING-WITH-THE-OWNER.md`. Fill in who the owner is. |
 | `review-page/review.py` | Used from the kit; not copied | Renders Markdown into one HTML page for the owner's review. `review-page/template.html` is its page template and `review-page/selftest.sh` its self-test. |

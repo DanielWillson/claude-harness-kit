@@ -63,12 +63,19 @@ The check must fail now, for the reason in the complaint. Run it and show the ou
   it acts on, for faults, and reports them. Give the builder that report. Where no agent can see the
   real stored data, the reader works out what each earlier version of the writing code would have stored
   (from git history and fixtures) and says so; where a real record is needed, the owner supplies one.
+- **What already answers part of it:** the existing component, record or function, by file and line.
+  The builder searches before building and writes down the search and what it found, so that "nothing
+  exists" can be checked. Without it a second one tends to get built.
 - These rules:
 
-> 1. Fix the cause, not the symptom. Do not special-case the check or hide the failure. A change that
+> 1. Fix the cause, not the symptom. A cause named in this brief is a guess until you have shown it. Do not special-case the check or hide the failure. A change that
 >    hides the symptom and leaves the cause is labelled "workaround" in the report.
 > 2. Prefer removing or correcting what made the bad behaviour possible over adding a layer around it.
->    Keep the change as small as a correct fix allows.
+>    Keep the change as small as a correct fix allows. Try the choices in this order: take away what
+>    made the fault possible; use what exists; add. Never take away a test, something the owner asked
+>    for or a recorded decision; removing a whole feature is the owner's choice. A new part that replaces
+>    something names it and says when the old one goes. Removing a second answer to the question you
+>    are fixing is in scope.
 > 3. Look for every other place the same fault applies. For each: fixed, not affected (why), or not checked.
 > 4. Run the existing tests beside what you changed. If one passes only because it feeds input the real
 >    source never produces, say so; correct the input, not the assertion.
@@ -114,6 +121,8 @@ rules reported every part of the change that no test held. A small sample.)
     name the assumptions.
   - UNVERIFIED: could not be established. Say what is missing.
 - **What it does not cover,** and what must happen before anyone treats this as done.
+- **Size:** lines of product code removed and added (tests and generated files apart). Where a fix adds
+  more than it removes, the smallest version that would have kept the promise, and what that would lose.
 
 - **How far it got.** A separate question from the evidence level: changed, merged, delivered (running
   where the person uses it, or in the version they have), opened (someone on the agent's side has opened
@@ -131,7 +140,10 @@ If nothing could be run, the status is "changed but unverified", and the report 
   check is wrong says so and proposes a change for the next run.
 - A check that fails and then passes on a rerun, with nothing changed, has not passed. Keep the first
   failure and say so.
-- A check that could not run is "unverified", never "passed".
+- A check that could not run is "unverified", never "passed". Judge a check by its own exit code,
+  never through a pipe, a filter or a wrapper: in `check | tail -1` the result is `tail`'s.
+- A search whose output was cut short (a limit, `head`) proves nothing about what is absent: count
+  first, then read. Agents agreeing is not evidence either: where the real thing can be asked, ask it.
 - Stop at once and report on finding something unsafe.
 - A reported bug still open after one fix goes to a fresh investigator who has not seen the earlier
   attempts, briefed as in section 2 with the evidence and no theories. After two, a different model; in
