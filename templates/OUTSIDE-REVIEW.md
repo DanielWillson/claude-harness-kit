@@ -270,6 +270,22 @@ queue by itself; only a finding a different agent has reproduced blocks a change
 only the folder it runs in, so harness scripts kept in another repository are out of its reach. And
 the first send of a private repository's code to another company waits for the owner's word.
 
+**Before a design that is hard to undo, keep the two models independent.** A reviewer that only
+reacts to Claude's design, or a Claude that adopts whatever the reviewer says, is one opinion and not
+two. A third project agreed the steps below for the hard-to-undo work listed above (January 2027;
+agreed, not yet tried):
+1. One plain problem statement for both: facts, limits, what must not change. No proposed answer and
+   no hint that a design exists. It contains no code, secrets or personal data.
+2. Claude writes its design and commits it. Only then is the other model's design opened.
+3. The two are compared point by point. A difference is settled by evidence (the code, a small
+   trial), never by who spoke last; one that changes the product goes to the owner with both sides.
+4. The chosen design is then attacked by the model that did not write it.
+
+The script in this kit reviews a committed change against requirements; it does not ask the other
+model for a design. So step 2's other half is the owner's: they give the problem statement to the
+other tool themselves. An agent never starts the other tool except through the script. Small work,
+and work easily undone, keeps the single review after the build.
+
 We skip documents, wording, and small fixes that already have a test. It runs once per piece of work,
 after Claude's own reviews and before the owner sees the pull request. It is not a CI step here because
 it relies on one person's machine and sign-in. For CI you would need an API key, a runner where the
